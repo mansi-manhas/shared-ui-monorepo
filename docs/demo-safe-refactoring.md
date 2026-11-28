@@ -1,7 +1,7 @@
-# Demo: Safe Refactoring — Three Kinds of Breaking Change
+# Demo: Safe Refactoring — Four Kinds of Breaking Change
 
 Backing demo for the talk "Safe Refactoring: The Cost of Change at Scale."
-Three patterns, deliberately different in shape and severity:
+Four patterns, deliberately different in shape and severity:
 
 1. **A small breaking change (prop rename)** — handled *inside the same
    component*, no new export name ever introduced.
@@ -12,11 +12,17 @@ Three patterns, deliberately different in shape and severity:
    component isn't fixable with a new prop, so the *entire component* is
    marked deprecated, in place, while a permanently-named replacement takes
    over.
+4. **A breaking change with no source diff at all** — bumping a
+   `peerDependencies` floor (React 17→18, MUI v4→v5, react-router v5→v6) is
+   itself a semver-major event, because it changes what the *consumer*
+   must already have installed, not what the library does.
 
-The naming rule behind both: never introduce a name you intend to delete
-later (`XyzNew`, `XyzV2`). If the change is small enough to fit in the
+The naming rule behind patterns 1-3: never introduce a name you intend to
+delete later (`XyzNew`, `XyzV2`). If the change is small enough to fit in the
 existing component, keep the name. If it's big enough to need a new
-component, give it the name it will have forever.
+component, give it the name it will have forever. Pattern 4 is the reminder
+that this rule doesn't cover everything — some breaking changes live entirely
+in `package.json`, and semver has to be followed there too.
 
 ---
 
@@ -205,3 +211,78 @@ different props, different rendering model — deprecate the whole component
 and give the replacement its permanent name immediately, exactly like
 `NavigationPanel` in Pattern 2. The naming rule is the one constant across
 all three patterns: never ship a name you plan to delete later.
+
+---
+
+## Pattern 4 — the breaking change hiding in `package.json`
+
+Patterns 1-3 are all about component *code*: a prop, a component body, an
+export name. This pattern is about the thing the talk actually opens with —
+React 17→18, MUI v4→v5, react-router v5→v6 — and the point is that **none of
+that code has to change for the break to happen.** Every package in this
+repo already declares a `peerDependencies` floor:
+
+```json
+"peerDependencies": {
+  "@mui/material": "^5.0.0",
+  "react": "18.0.0",
+  "react-dom": "18.0.0",
+  "react-router-dom": "^6.0.0"
+}
+```
+
+If any one of those floors moves up — `react: "18.0.0"` → `"19.0.0"`,
+`react-router-dom: "^6.0.0"` → `"^7.0.0"` — that's a semver-**major** change
+for this package, even with a zero-line diff anywhere in `src/`. The break
+isn't in what the library does; it's in what the library now *requires the
+consumer to already have installed*. A consuming app still on React 17 or
+react-router v5 fails at `npm install`, before a single line of the app's
+code runs.
+
+`scripts/demo-legacy-consumer.mjs` proves this with the real package as it
+is committed today — no peer ranges are edited, nothing here is
+hypothetical. It packs `@mansi-manhas/navigation-ui` (peer floor: React 18,
+react-router v6) and tries installing that exact tarball into two throwaway
+fixtures with plain `npm install`, using the public npm registry so
+`react`/`react-dom`/`react-router-dom` resolve normally:
+
+- A **legacy consumer** already on React 17.0.2 + react-router-dom 5.3.4 —
+  this package's peer floor *before* its last major version.
+- The **current consumer** on React 18.0.0 + react-router-dom 6.30.6 —
+  today's floor.
+
+Same tarball, same install command, both fixtures deleted when the script
+exits — nothing here touches the repo.
+
+### Live demo
+
+```bash
+node scripts/demo-legacy-consumer.mjs
+```
+
+Verified real output — the legacy consumer fails with a real `ERESOLVE`
+before npm even gets to installing anything:
+
+```
+npm error code ERESOLVE
+npm error ERESOLVE unable to resolve dependency tree
+...
+npm error Could not resolve dependency:
+npm error peer react@"18.0.0" from @mansi-manhas/navigation-ui@3.2.0
+...
+[FAIL] install rejected above — before any code ran, before any test executed.
+```
+
+...while the current consumer installs cleanly:
+
+```
+added 89 packages, and audited 90 packages in 2s
+[PASS] install succeeded.
+```
+
+Talking point: this is the same "coordination cost, not a coding cost"
+theme as Pattern 1's Act 3, but one level earlier in the pipeline — it's not
+even a compile-time or type error, it's a rejected `npm install`. This is
+exactly why a `peerDependencies` floor bump gets a **major** changeset here,
+the same as any other breaking change in this repo, even when nobody touched
+a single component. Semver doesn't grade on the size of the diff.

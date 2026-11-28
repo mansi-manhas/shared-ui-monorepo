@@ -1,6 +1,6 @@
 ---
 name: new-component
-description: Add a new component to one of the published libraries (components-ui, auth-ui, navigation-ui, user-profile-ui), wired into exports, the build, the demo showcase and a changeset.
+description: Add a brand-new component to a published library (components-ui, auth-ui, navigation-ui, user-profile-ui) — component file, index.ts export, tsup externals, demo showcase section, README rows and a minor changeset. Use for "add an X component to <pkg>". Not for changing, fixing or restyling an existing component, and not for replacing one (use safe-refactor).
 ---
 
 # Add a new component
@@ -35,7 +35,16 @@ If the component imports a peer or internal package that isn't already in `exter
 
 Add a `<Section>` to `packages/demo-app/src/pages/ShowcasePage.tsx` that renders the component in its main states (e.g. default, error, disabled, loading).
 
-## 6. Verify
+## 6. Document it
+
+Add a row to both component tables, in the same style as the existing rows:
+
+- `packages/<pkg>/README.md` → "Available components" table (`| \`Name\` | key props and behavior |`).
+- Root `README.md` → "Components" section, the `### \`@mansi-manhas/<pkg>\`` table (`| \`Name\` | one-line purpose, exported types in parentheses |`).
+
+If the new component replaces an existing one, stop: that's a deprecation, so use the `safe-refactor` skill instead.
+
+## 7. Verify
 
 ```bash
 pnpm --filter @mansi-manhas/<pkg> build
@@ -44,6 +53,6 @@ pnpm typecheck
 
 Optionally run `pnpm dev:demo` and check the showcase at http://localhost:5173.
 
-## 7. Changeset
+## 8. Changeset
 
-Write `.changeset/<kebab-case-summary>.md` with a **minor** bump for `<pkg>`. Don't list demo-app, which is private.
+Write `.changeset/<kebab-case-summary>.md` with a **minor** bump for `<pkg>`. Don't list demo-app, which is private. Body: one or two sentences saying what the component is and its main props, since it becomes the CHANGELOG entry.

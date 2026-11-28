@@ -54,7 +54,7 @@ Reuse the names that already exist in the repo before you invent new ones:
 
 ## Deprecation
 
-- Never rename or remove a prop or component in place, and never ship `XyzNew` / `XyzV2` names. Use the `deprecate` skill for the full procedure (JSDoc tags, warn-once guard, changeset, showcase).
+- Never rename or remove a prop or component in place, and never ship `XyzNew` / `XyzV2` names. Use the `safe-refactor` skill for the full procedure (JSDoc tags, warn-once guard, changeset, showcase).
 
 ## Imports and dependencies
 

@@ -34,17 +34,17 @@ How Claude learns your repo. Most of the quality you get comes from here.
     - [x] Use `/context` to see what's loaded.
     - [x] Move a bloated CLAUDE.md into skills.
     - [x] Use `/compact` and `/clear` at the right moments.
-- [ ] **Exercise:** run the same task ("add a `size` prop to Button across packages") with and without your CLAUDE.md, then compare the diffs.
+- [x] **Exercise:** run the same task ("add a `size` prop to Button across packages") with and without your CLAUDE.md, then compare the diffs.
 
 ## 2. Skills (reusable workflows)
 
-- [ ] **`new-component`**: scaffolds a component, its export in `index.ts`, a demo-app page, a changeset, and a README entry.
-- [ ] **`safe-refactor`**: turns `docs/demo-safe-refactoring.md` and `scripts/find-breadcrumbs-usage.mjs` into a skill that:
+- [x] **`new-component`**: scaffolds a component, its export in `index.ts`, a demo-app page, a changeset, and a README entry.
+- [x] **`safe-refactor`**: turns `docs/demo-safe-refactoring.md` and `scripts/find-breadcrumbs-usage.mjs` into a skill that:
   1. finds all consumers
   2. keeps a deprecated alias
   3. adds a minor changeset
   4. checks the result with `scripts/demo-legacy-consumer.mjs`
-- [ ] **`release-check`**: wraps `syncpack lint`, `pnpm publish:verify`, and `changeset status`.
+- [x] **`release-check`**: wraps `syncpack lint`, `pnpm publish:verify`, and `changeset status`.
 - [ ] **Learn how a skill is built:**
   - frontmatter descriptions, which decide when the skill triggers
   - progressive disclosure through `references/` files

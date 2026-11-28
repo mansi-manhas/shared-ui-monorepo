@@ -20,7 +20,7 @@ Publishing is outward-facing and can't be undone. Confirm with the user before r
 1. On `main` with a clean working tree (`git status`).
 2. Pending changesets exist in `.changeset/` (other than `config.json` and `README.md`). If none, stop and tell the user there's nothing to release.
 3. Auth: `~/.npmrc` must contain `//npm.pkg.github.com/:_authToken=<PAT>` with `write:packages`, `read:packages` and `repo` scopes. Don't read or print the token. If publishing fails with 401/403, ask the user to check it.
-4. Check the pending bumps against `.claude/rules/changesets.md`. Removals, renames without fallback, and peer-floor raises must be `major`.
+4. Run the `release-check` skill and resolve every failure it reports. It also checks the pending bumps against `.claude/rules/changesets.md` (removals, renames without fallback, and peer-floor raises must be `major`).
 
 ## Steps
 

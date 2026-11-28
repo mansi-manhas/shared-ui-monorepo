@@ -1,6 +1,5 @@
 ---
 "@mansi-manhas/components-ui": minor
-"@mansi-manhas/demo-app": minor
 ---
 
 Add `CalendarField`, the permanent replacement for `DatePicker` — same job, built on the same

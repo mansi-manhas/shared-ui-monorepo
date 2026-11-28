@@ -1,6 +1,5 @@
 ---
 "@mansi-manhas/navigation-ui": minor
-"@mansi-manhas/demo-app": minor
 ---
 
 Add `NavigationPanel`, a grouped-sections replacement for `Sidebar`'s flat/nested item list. This is the component's permanent name, not a placeholder — there is no future rename planned, so adopting it now is not throwaway work.

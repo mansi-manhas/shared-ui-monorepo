@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(npm publish:*)",
+      "Bash(npx npm publish:*)"
+    ]
+  }
+}

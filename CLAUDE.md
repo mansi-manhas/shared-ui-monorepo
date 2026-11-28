@@ -1,0 +1,32 @@
+# CLAUDE.md
+
+A pnpm monorepo of React 18 + MUI v5 UI libraries, published privately to GitHub Packages under the `@mansi-manhas` scope. Dependency graph: `components-ui` ← `auth-ui`, `navigation-ui`, `user-profile-ui` ← `demo-app` (private, never published). Internal deps use `workspace:*`. Each package has its own CLAUDE.md.
+
+The repo also backs a talk on safe refactoring. Read `docs/demo-safe-refactoring.md` before changing Breadcrumbs, Sidebar/NavigationPanel, DatePicker/CalendarField, or any peer range.
+
+## Commands
+
+Use pnpm only (pinned to `pnpm@12.0.0` via `packageManager`).
+
+```bash
+pnpm install
+pnpm dev:demo                                   # Vite dev server on http://localhost:5173
+pnpm --filter @mansi-manhas/<pkg> dev           # tsup --watch for one library (run alongside dev:demo)
+pnpm build                                      # pnpm -r run build (tsup for libs, tsc+vite for demo-app)
+pnpm --filter @mansi-manhas/<pkg> build         # build a single package
+pnpm typecheck                                  # runs `pnpm -r run build` first, then tsc --noEmit everywhere
+pnpm --filter @mansi-manhas/demo-app typecheck  # typecheck one package
+pnpm lint:versions                              # syncpack: peer dependency ranges must be consistent
+pnpm run publish:verify                         # packs each publishable package and fails if any workspace: range survived
+```
+
+The repo has no test runner and no ESLint. The root `pnpm test` script is a placeholder that exits 1. Use `pnpm typecheck` and the demo app to verify changes.
+
+## Consumers read `dist/`, not source
+
+Each library's `types`/`main`/`module` point at `dist/` (gitignored). After editing a library's source, rebuild it (`pnpm --filter <pkg> build`) before typechecking or running dependents, or they see the old API. Never edit `dist/` by hand.
+
+## Releasing
+
+- Every change to a published package needs a changeset (`pnpm changeset`).
+- Never use `npm publish`: it ships `workspace:*` literally and breaks every consumer. Use the `/release` skill for the full release procedure.

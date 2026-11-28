@@ -31,7 +31,7 @@ How Claude learns your repo. Most of the quality you get comes from here.
 - [x] **Use memory on purpose.** Learn how auto-memory differs from CLAUDE.md (personal vs. team-shared, in git vs. not). Prune it often.
 - [x] Use `/memory` to open project level memory files in your system. Prune it every two weeks or so. 
 - [x] **Practice keeping context small.**
-    - [ ] Use `/context` to see what's loaded.
+    - [x] Use `/context` to see what's loaded.
     - [x] Move a bloated CLAUDE.md into skills.
     - [x] Use `/compact` and `/clear` at the right moments.
 - [ ] **Exercise:** run the same task ("add a `size` prop to Button across packages") with and without your CLAUDE.md, then compare the diffs.

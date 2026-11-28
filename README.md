@@ -287,7 +287,7 @@ You need a GitHub token in `~/.npmrc` to publish. Full details, first-publish st
 
 ## Safe refactoring patterns
 
-The demo shows four kinds of breaking change and how to handle each one safely. The full walkthrough is in [`docs/demo-safe-refactoring.md`](docs/demo-safe-refactoring.md).
+This repo shows four kinds of breaking change and how to handle each one safely. The full walkthrough is in [`docs/demo-safe-refactoring.md`](docs/demo-safe-refactoring.md).
 
 ```mermaid
 flowchart TD

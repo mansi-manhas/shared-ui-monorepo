@@ -1,0 +1,404 @@
+# How a Claude Code skill is built
+
+*Using the four skills in this repo as worked examples.*
+
+A **skill** is a folder that teaches Claude one repeatable job: what the job is, when to do it, the steps, and the tools for it. In this repo they live in `.claude/skills/`:
+
+```
+.claude/skills/
+├── new-component/SKILL.md
+├── release/SKILL.md
+├── release-check/
+│   ├── SKILL.md
+│   └── scripts/check-externals.mjs
+└── safe-refactor/
+    ├── SKILL.md
+    └── scripts/find-usages.mjs
+```
+
+A skill isn't documentation that Claude reads at the start of every session. It is loaded **in layers**, and each layer is paid for (in context) only when it's needed:
+
+| Layer | What it is | When it's in Claude's context |
+| --- | --- | --- |
+| 1. Frontmatter | `name` + `description` | Always, for every skill |
+| 2. SKILL.md body | The steps | Only after the skill triggers |
+| 3. Extra files | Reference docs, scripts | Only when a step says to read or run them |
+
+Each layer maps to one of three ideas: **frontmatter descriptions** decide when a skill triggers, **progressive disclosure** keeps the body short and defers detail, and **bundled scripts** replace fragile manual work with a command. The rest of this article covers each one.
+
+---
+
+## 1. Frontmatter descriptions decide when the skill triggers
+
+Every `SKILL.md` starts with YAML frontmatter:
+
+```yaml
+---
+name: safe-refactor
+description: Rename, replace, deprecate (mark @deprecated with a dev-only warning) or remove a
+  prop or component in a published library (components-ui, auth-ui, navigation-ui,
+  user-profile-ui), or raise a peer dependency floor, without breaking consumers. Use for any
+  change to a published API that existing callers depend on, e.g. "rename Breadcrumbs to
+  BreadcrumbTrail", "replace the items prop", "retire DatePicker", "bump the React peer to 19".
+  Not for renaming local variables, internal helpers, or anything not exported from a
+  package's src/index.ts.
+---
+```
+
+Claude sees only this description (not the body) for every installed skill. When you ask for something, Claude compares your request against these descriptions and loads the body of the one that matches. **The description is the trigger.** If it's vague, the skill never fires, or fires for the wrong request.
+
+A good description does three things. The one above does all of them:
+
+1. **Says what the skill does**: "Rename, replace, deprecate or remove a prop or component… without breaking consumers."
+2. **Uses the words a user would actually type**: "rename Breadcrumbs to BreadcrumbTrail", "bump the React peer to 19". Concrete phrases match better than abstract categories.
+3. **Says when *not* to use it**: "Not for renaming local variables, internal helpers…" Without this, "rename this variable" could pull in a 96-line refactoring procedure.
+
+### Keep descriptions from overlapping
+
+This repo used to have a fifth skill, `deprecate`:
+
+```yaml
+name: deprecate
+description: Safely deprecate, rename or replace a prop or component in the published
+  libraries, or raise a peer dependency floor. ...
+```
+
+Compare it with `safe-refactor` above: same verbs, same objects, same peer-floor case. For a request like "deprecate the `items` prop", both match, and which one Claude picks is unpredictable. Here the bodies were nearly identical too, so `safe-refactor` was a superset. The fix was to **merge**: delete `deprecate`, and add the word "deprecate (mark @deprecated with a dev-only warning)" to `safe-refactor`'s description so it covers that phrasing.
+
+If two skills really do different jobs, don't merge them. Sharpen the boundary in both descriptions instead (`new-component` does this: "...Not for changing, fixing or restyling an existing component, and not for replacing one (use safe-refactor).").
+
+### Other frontmatter fields
+
+`release` adds one more line:
+
+```yaml
+---
+name: release
+description: Version and publish the @mansi-manhas libraries to GitHub Packages ...
+disable-model-invocation: true
+---
+```
+
+`disable-model-invocation: true` means Claude never starts this skill on its own. It runs only when you type `/release`. Use it for anything outward-facing or hard to undo. Publishing a package can't be taken back, so a description match alone shouldn't start it.
+
+---
+
+## 2. Progressive disclosure: a short SKILL.md that points to depth
+
+Once a skill triggers, its whole body is loaded into context. A 1,000-line SKILL.md would push other context out every time it runs. So the body should hold **the steps and decisions**, and point to longer material that Claude reads only when a step needs it.
+
+The skills here are 42–96 lines. `safe-refactor` has four refactoring patterns, but explaining them in full takes 387 lines in `docs/demo-safe-refactoring.md`. The skill doesn't copy them in. It points:
+
+```markdown
+# Safe refactor
+
+The rationale and the four patterns are in `docs/demo-safe-refactoring.md`.
+Read the section for the pattern you pick before you start.
+
+## 2. Pick the pattern
+
+- **Only a peer dependency floor changes** → Pattern 4 (go to step 7).
+- **New behavior fits as a prop on the existing component** → Pattern 1 ...
+- **It doesn't fit, and the old component stays for now** → Pattern 2 ...
+```
+
+The pointer is **conditional**. It says *which* section to read and *when* ("for the pattern you pick"). Claude reads one pattern's section, not all 387 lines. A bare "see the docs" gives Claude no way to decide what to open.
+
+The same skill points to repo rules only on the branch that needs them:
+
+```markdown
+## 7. Pattern 4: peer floor raise
+
+Raising any `peerDependencies` floor is **major** ... Follow `.claude/rules/packaging.md` ...
+```
+
+A component rename never reads `packaging.md`. A peer bump does.
+
+### The `references/` convention
+
+The pointers above lead to files *outside* the skill folder (`docs/`, `.claude/rules/`). That suits this repo, because the talk and other tooling use those files too. When the material belongs only to the skill, the convention is to put it in a `references/` folder inside the skill, so the skill is self-contained and can be copied into another repo as one folder:
+
+```
+safe-refactor/
+├── SKILL.md
+├── references/
+│   ├── pattern-1-new-prop.md
+│   ├── pattern-2-toggle.md
+│   ├── pattern-3-replace-component.md
+│   └── pattern-4-peer-floor.md
+└── scripts/find-usages.mjs
+```
+
+```markdown
+## 2. Pick the pattern
+
+- New behavior fits as a prop → Pattern 1. Read `references/pattern-1-new-prop.md`.
+- Old component is being retired → Pattern 3. Read `references/pattern-3-replace-component.md`.
+```
+
+Either way, the rule is the same: **SKILL.md is the map, the other files are the territory**, and every pointer says when to follow it.
+
+---
+
+## 3. Bundled scripts: run a command instead of re-deriving it
+
+Some steps are mechanical: walk every package, parse configs, compare lists. Claude *can* do that by reading files one by one, but the work is slow, takes a lot of context, and can come out differently each run. A script makes it one command with the same output every time.
+
+Two skills here bundle scripts in a `scripts/` folder.
+
+### `release-check/scripts/check-externals.mjs`
+
+The check: every peer dependency (and every internal `@mansi-manhas/*` dependency) of a published package must be listed in `external` in its `tsup.config.ts`. Otherwise tsup bundles it into `dist/`, and consumers get a second copy of MUI or React.
+
+Done by hand, that's reading 4 `package.json` files and 4 tsup configs and comparing them, on every release check. The script does it in a loop:
+
+```js
+const match = readFileSync(configPath, "utf8").match(/external\s*:\s*\[([\s\S]*?)\]/);
+const externals = new Set(match ? [...match[1].matchAll(/["']([^"']+)["']/g)].map((m) => m[1]) : []);
+
+const required = [
+  ...Object.keys(pkg.peerDependencies ?? {}),
+  ...Object.keys(pkg.dependencies ?? {}).filter((d) => d.startsWith("@mansi-manhas/")),
+];
+const missing = required.filter((d) => !externals.has(d));
+
+if (missing.length) {
+  failed = true;
+  console.log(`[FAIL] ${pkg.name}: not external in tsup.config.ts: ${missing.join(", ")}`);
+} else {
+  console.log(`[ OK ] ${pkg.name}`);
+}
+// ...
+process.exit(failed ? 1 : 0);
+```
+
+The SKILL.md only has to say *when* to run it and *how to read* the result:
+
+```bash
+node .claude/skills/release-check/scripts/check-externals.mjs # 3. every peer and @mansi-manhas/* dep is external in tsup.config.ts
+```
+
+The script's source never enters Claude's context. Only its `[ OK ]` / `[FAIL]` lines do. That's progressive disclosure again: the logic is hidden until it's needed, and even then only its output is shown.
+
+### `safe-refactor/scripts/find-usages.mjs`
+
+Before you change a published API, you need a baseline list of who uses it. The script takes arguments, so one script works for any component:
+
+```bash
+node .claude/skills/safe-refactor/scripts/find-usages.mjs DatePicker @mansi-manhas/components-ui
+node .claude/skills/safe-refactor/scripts/find-usages.mjs Breadcrumbs @mansi-manhas/navigation-ui --old items --new trail
+```
+
+Its header comment documents usage, limitations and exit codes, which helps humans and Claude alike:
+
+```js
+// Reports: files that import the component (including aliased imports and
+// re-exports), every JSX call site, and, with --old/--new, which call sites
+// use which prop. Regex-based, not an AST: good enough for this repo; a real
+// migration at scale would use ts-morph or jscodeshift.
+// Exit code: 0 always (it's an audit). Exits 2 on bad arguments.
+```
+
+The skill uses it twice: once in step 1 to record the baseline, and again in step 8 to confirm the same call sites still exist and still compile.
+
+### What makes a script easy for a skill to use
+
+- **Clear output**: `[ OK ]` / `[FAIL] <pkg>: <reason>` can be read in a second and put straight into a report.
+- **Meaningful exit codes**: `check-externals` exits 1 on failure; `find-usages` always exits 0 because it's an audit, not a gate.
+- **Path-independent**: both resolve the repo root from their own location (`path.resolve(..., "../../../..")`), so they work from any working directory.
+- **No dependencies**: plain Node built-ins, so they don't need an install step.
+
+---
+
+## Putting it together
+
+Here is how the three layers combine when you type "rename the Breadcrumbs `items` prop to `trail`":
+
+1. **Frontmatter**: Claude matches the request to `safe-refactor`'s description ("replace the items prop"), and loads its body.
+2. **Body**: the 96 lines of steps load. Step 1 says to run `find-usages.mjs`.
+3. **Script**: Claude runs it and gets the baseline call sites, without ever reading the script's source.
+4. **Progressive disclosure**: step 2 picks Pattern 1, so Claude reads only that section of `docs/demo-safe-refactoring.md`. Patterns 2–4 and `packaging.md` stay unread.
+
+Context used: one description match, one short body, one script's output, one doc section. The rest of the material stays on disk until a different request needs it.
+
+## Checklist for writing a skill
+
+- [ ] The description says what the skill does, includes phrases users would type, and says when not to use it.
+- [ ] It doesn't overlap another skill's description. If it does, merge them or sharpen both boundaries.
+- [ ] `disable-model-invocation: true` if the skill does something irreversible or outward-facing.
+- [ ] SKILL.md holds the steps and decisions. Long explanations go in `references/` (or shared docs), with conditional pointers.
+- [ ] Mechanical, repeatable checks go in `scripts/`, with clear output and exit codes.
+- [ ] Every script and reference file is named in SKILL.md, together with when to use it.
+
+---
+
+## Measuring skills
+
+Writing a skill is half the job. The other half is checking that it works, and that it keeps working as the repo, the other skills and the model change. The `skill-creator` skill has the tooling for this.
+
+Measuring a skill means answering two separate questions:
+
+1. **Does it fire?** When a user types something the skill should handle, does Claude load it? And does it stay quiet when it shouldn't? This is **triggering**, and only the `description` in the frontmatter controls it.
+2. **Does it help once it fires?** Is the result better than what Claude would have done without the skill? This is **output quality**, and the SKILL.md body controls it.
+
+They fail in different ways and you fix them in different places, so measure them separately.
+
+### Evals for output quality
+
+An **eval** is a repeatable test: a realistic prompt, plus checkable statements about what a good result looks like. You run the prompt twice, once **with the skill** and once **without it** (the baseline), and compare. A skill that doesn't beat the baseline is costing context for nothing.
+
+#### What one eval looks like on disk
+
+skill-creator writes each test as a folder in the skill's `evals/` directory. This is the same layout `claude plugin eval` reads, so the tests can also run from a terminal or in CI:
+
+```
+.claude/skills/safe-refactor/evals/
+└── rename-breadcrumbs-keeps-alias/
+    ├── prompt.md        # settings block + the prompt, word for word as a user would type it
+    ├── case.yaml        # name + plain-English "what success looks like"
+    └── graders/
+        ├── 01-old-name-still-exported.md
+        ├── 02-changeset-is-minor.md
+        └── 03-ran-find-usages-first.md
+```
+
+`prompt.md`:
+
+```markdown
+---
+tags: [skill-creator]
+max_turns: 30
+timeout_seconds: 900
+allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash]
+---
+
+rename Breadcrumbs to BreadcrumbTrail in navigation-ui, demo-app uses it in a couple places
+```
+
+`case.yaml`:
+
+```yaml
+schema_version: "1.1"
+name: rename-breadcrumbs-keeps-alias
+expected_outcome: |
+  BreadcrumbTrail is the new export, Breadcrumbs survives as a deprecated alias
+  with a dev-only warning, demo-app still compiles, and a minor changeset is added.
+```
+
+Each grader file holds one **assertion**, a single statement that is either true or false:
+
+```markdown
+---
+type: llm
+focus: trace
+weight: 1
+---
+
+packages/navigation-ui/src/index.ts still exports `Breadcrumbs`, marked @deprecated, as an alias of BreadcrumbTrail
+```
+
+`focus: trace` lets the judge see what the agent *did*, not just its final message. That's how assertion 03 ("ran find-usages.mjs before editing any file") can be checked at all.
+
+#### How to write good assertions
+
+The most important property is that an assertion **discriminates**: it should fail when the skill is missing. If it passes with and without the skill, it measures nothing.
+
+Here is what that looks like for `safe-refactor`:
+
+| Assertion | Good? | Why |
+| --- | --- | --- |
+| "The demo app still typechecks" | Weak | Claude without the skill also keeps the code compiling, usually by doing a hard rename |
+| "The old `Breadcrumbs` export survives as a deprecated alias" | Strong | This is exactly the knowledge the skill adds. A naive rename deletes it |
+| "The changeset bumps navigation-ui by **minor**, not major" | Strong | Specific, checkable, and easy to get wrong |
+| "The deprecation warning only runs when `NODE_ENV !== 'production'`" | Strong | Tests the "dev-only warning" rule in the description |
+| "The refactor is high quality" | Bad | Can't be checked objectively, so leave it to human review |
+
+Rules of thumb:
+
+- Write 2–4 cases per skill to start, and 3–5 assertions per case.
+- Each case should test something the skill specifically teaches: this repo's conventions, scripts and pitfalls. Generic coding ability is the wrong target.
+- Word assertions about the result ("index.ts exports X"), never about where the run saved its output.
+- If something can be checked with a script (grep for `@deprecated`, run `pnpm typecheck`), check it with a script. Scripts are more reliable than an LLM judge.
+- Subjective skills, like writing style, are better reviewed by a person than forced into assertions.
+
+#### What you get back
+
+skill-creator writes results to a `<skill>-workspace/iteration-N/` folder next to the skill and opens a viewer with two tabs:
+
+- **Outputs**: each run's result, with a box for your feedback.
+- **Benchmark**: pass rate, time and tokens, with skill vs. without, mean ± stddev.
+
+An analyst pass also flags assertions that always pass (they don't discriminate) and cases that flip between runs (flaky). Then the loop is: **edit the skill → rerun into `iteration-N+1` → compare**, until it stops improving. Generalize from the failures. Don't patch the skill so it passes the exact three test prompts and nothing else.
+
+### Trigger evals and tuning descriptions
+
+Claude sees only `name + description` for every installed skill and decides from that alone whether to load one (see section 1). A great skill with a vague description never runs. A greedy description fires on the wrong requests and crowds out the right skill.
+
+#### The trigger eval set
+
+About 20 realistic queries, each labelled with whether the skill should fire:
+
+```json
+[
+  {"query": "rename the onClose prop on AuthDialog to onDismiss, auth-ui is already published so dont break anyone", "should_trigger": true},
+  {"query": "we're dropping react 17 support, bump the peer floor to ^18.2 across all the libs", "should_trigger": true},
+  {"query": "retire the old DatePicker, CalendarField replaced it", "should_trigger": true},
+  {"query": "rename the `isOpenState` variable in Sidebar.tsx to `open`, its just internal", "should_trigger": false},
+  {"query": "add a Stepper component to components-ui", "should_trigger": false},
+  {"query": "fix the Breadcrumbs separator color in dark mode", "should_trigger": false}
+]
+```
+
+How to make the set useful:
+
+- **Positives (8–10):** vary the phrasing (formal, casual, typos), include prompts that never say "rename" or "refactor", and include cases where this skill competes with another and should win.
+- **Negatives (8–10):** use **near-misses**. The descriptions here already draw hard boundaries ("Not for renaming local variables…", "Not for changing… an existing component… (use safe-refactor)"), and those boundaries are exactly what negatives should test. "Write a fibonacci function" as a negative proves nothing.
+- Make the queries substantial. Claude skips skills for trivial one-step tasks no matter what the description says, so a query like "rename a prop" is a poor test.
+
+#### The tuning loop
+
+skill-creator's `run_loop.py` automates this:
+
+1. It splits the set into **60% train / 40% held-out test**.
+2. It runs every query **3 times** against `claude -p` with the real model, because triggering varies from run to run and you want a rate, not a coin flip.
+3. Claude reads the failures and proposes a new description, which gets re-scored. This repeats for up to 5 rounds.
+4. It picks the **best description by held-out test score**, not train score.
+
+Why the split matters: if you tune on the same queries you score on, you get a description that memorized those 20 examples. The held-out 40% shows whether it generalizes to phrasings it never saw.
+
+The output is a before/after description plus scores (for example, "train 14/15 → test 9/10"), and you decide whether to adopt it.
+
+When a skill isn't firing and you don't know why, `/skill-doctor` diagnoses it. The trigger eval tells you *that* the skill misses, and skill-doctor helps with *why*.
+
+### Making it regular, not one-off
+
+When to re-run, and which eval:
+
+| Trigger | Re-run |
+| --- | --- |
+| You edit a skill's body | Its output evals |
+| You edit a skill's description | Its trigger evals |
+| **You add or change *another* skill** | Trigger evals for its neighbours. Descriptions compete: a new `new-component` wording can steal prompts from `safe-refactor` (see "Keep descriptions from overlapping") |
+| Model upgrade | Everything. Triggering behaviour shifts between models |
+| A CLAUDE.md or `.claude/rules/` change that the skill relies on | Its output evals |
+
+Once the case folders exist, they run headless from a skill's directory:
+
+```bash
+claude plugin eval . --allow-tools Write,Edit,Bash
+```
+
+This can run in CI on changes to `.claude/skills/**`. These are real, billed model runs, so gate them on path changes rather than running them on every push.
+
+Notes for the skills in this repo:
+
+- **`release` has `disable-model-invocation: true`**, so it never auto-triggers and needs no trigger evals. Only output evals apply, and since it publishes, run them in a throwaway context, never against the real registry.
+- **`safe-refactor` is the best place to start**: it has the sharpest boundaries, and the talk depends on it.
+
+### Checklist for measuring a skill
+
+- [ ] 2–4 output eval cases, each with assertions that fail without the skill.
+- [ ] Mechanical assertions are checked by a script, not judged.
+- [ ] A ~20-query trigger set, half near-miss negatives.
+- [ ] Descriptions tuned on train queries and chosen by held-out test score.
+- [ ] Evals re-run after skill edits, neighbouring skill changes and model upgrades.

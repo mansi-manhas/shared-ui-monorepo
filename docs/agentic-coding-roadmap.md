@@ -45,7 +45,7 @@ How Claude learns your repo. Most of the quality you get comes from here.
   3. adds a minor changeset
   4. checks the result with `scripts/demo-legacy-consumer.mjs`
 - [x] **`release-check`**: wraps `syncpack lint`, `pnpm publish:verify`, and `changeset status`.
-- [ ] **Learn how a skill is built:**
+- [x] **Learn how a skill is built:**
   - frontmatter descriptions, which decide when the skill triggers
   - progressive disclosure through `references/` files
   - bundled scripts

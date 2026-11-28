@@ -1,6 +1,6 @@
 ---
 name: safe-refactor
-description: Rename, replace, deprecate or remove a prop or component in a published library (components-ui, auth-ui, navigation-ui, user-profile-ui), or raise a peer dependency floor, without breaking consumers. Use for any change to a published API that existing callers depend on, e.g. "rename Breadcrumbs to BreadcrumbTrail", "replace the items prop", "retire DatePicker", "bump the React peer to 19". Not for renaming local variables, internal helpers, or anything not exported from a package's src/index.ts.
+description: Rename, replace, deprecate (mark @deprecated with a dev-only warning) or remove a prop or component in a published library (components-ui, auth-ui, navigation-ui, user-profile-ui), or raise a peer dependency floor, without breaking consumers. Use for any change to a published API that existing callers depend on, e.g. "rename Breadcrumbs to BreadcrumbTrail", "replace the items prop", "retire DatePicker", "bump the React peer to 19". Not for renaming local variables, internal helpers, or anything not exported from a package's src/index.ts.
 ---
 
 # Safe refactor
@@ -73,7 +73,7 @@ Add the old and new versions side by side in `packages/demo-app/src/pages/Showca
 
 ## 7. Pattern 4: peer floor raise
 
-Raising any `peerDependencies` floor is **major**, even with no source change. Follow `.claude/rules/packaging.md`: same range in every library, update `.syncpackrc`, run `pnpm lint:versions`.
+Raising any `peerDependencies` floor is **major**, even with no source change. Follow `.claude/rules/packaging.md`: same range in every library, update `.syncpackrc`, run `pnpm lint:versions`. `node scripts/demo-legacy-consumer.mjs` shows the effect on an older consumer (see step 8).
 
 ## 8. Verify
 

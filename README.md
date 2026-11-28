@@ -1,20 +1,45 @@
 # shared-ui-monorepo
 
-A pnpm monorepo of reusable **React 18 + MUI v5** UI libraries. The libraries are published privately to GitHub Packages under the `@mansi-manhas` scope. A Vite **demo app** in the repo consumes all of them.
+This is a demo repo. It shows how one **monorepo** can hold several **UI libraries** and publish them as separate npm packages.
 
-The repo also backs the talk **"Safe Refactoring: The Cost of Change at Scale."** Several components show, in working code, how to deprecate and replace an API without breaking consumers. See [Safe refactoring patterns](#safe-refactoring-patterns).
+- The libraries are built with **React 18 + MUI v5**.
+- They are published privately to GitHub Packages under the `@mansi-manhas` scope.
+- A Vite **demo app** in the same repo uses all of them, so you can see every component running.
+
+The repo also backs the talk **"Safe Refactoring: The Cost of Change at Scale."** Some components show, in working code, how to replace an API without breaking the apps that use it. See [Safe refactoring patterns](#safe-refactoring-patterns).
+
+### Why teams build a repo like this
+
+In a real company, many apps need the same UI: the same buttons, the same login form, the same navbar. Without a shared library, each team copies the code, and the copies drift apart.
+
+A shared UI monorepo fixes that. You create one when:
+
+- **Several apps need the same components.** For example, a customer app, an admin panel and a marketing site.
+- **You want one design system.** One place decides what a button or a form looks like.
+- **Different teams own different parts of the UI.** Auth, navigation and profile can be separate packages with separate owners.
+- **Apps need to upgrade on their own schedule.** Each app picks the version it wants, so one release doesn't force everyone to change at once.
+
+### Pros and cons
+
+| Pros | Cons |
+| --- | --- |
+| Write a component once, use it in every app. | More setup: build tools, versioning, a package registry. |
+| All UI looks and behaves the same across apps. | A breaking change in a shared package can break many apps. You must version carefully. |
+| Packages live in one repo, so a change across packages is one PR. | Consumers must rebuild and upgrade to get fixes. A fix isn't live until they do. |
+| Each package has its own version, so apps can upgrade slowly. | Apps can fall behind and run old versions for a long time. |
+| Shared tooling: one TypeScript config, one lockfile, one release flow. | Peer dependencies (React, MUI) must match across all packages and apps. |
 
 ---
 
 ## Packages
 
-| Package | Version | What it contains |
+| Package&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Version | What it contains |
 | --- | --- | --- |
-| [`@mansi-manhas/components-ui`](packages/components-ui) | 3.2.0 | Generic, accessible primitives. The base package, with no internal dependencies. |
+| [`@mansi-manhas/components-ui`](packages/components-ui) | 3.2.0 | Basic, accessible building blocks. The base package. It has no internal dependencies. |
 | [`@mansi-manhas/auth-ui`](packages/auth-ui) | 3.2.0 | Login, signup and password-recovery forms. |
-| [`@mansi-manhas/navigation-ui`](packages/navigation-ui) | 3.2.0 | Navbar, sidebar/navigation panel, breadcrumbs, tabs and menus. |
+| [`@mansi-manhas/navigation-ui`](packages/navigation-ui) | 3.2.0 | Navbar, sidebar, navigation panel, breadcrumbs, tabs and menus. |
 | [`@mansi-manhas/user-profile-ui`](packages/user-profile-ui) | 3.2.0 | Profile cards, headers, forms and account settings. |
-| [`@mansi-manhas/demo-app`](packages/demo-app) | private | A Vite + react-router app that uses every library. It is never published. |
+| [`@mansi-manhas/demo-app`](packages/demo-app) | private | A Vite + react-router app that uses every library. Never published. |
 
 ---
 
@@ -22,7 +47,7 @@ The repo also backs the talk **"Safe Refactoring: The Cost of Change at Scale."*
 
 ### Package dependency graph
 
-`components-ui` is the foundation. Each domain package depends on it through `workspace:*` and builds on a few of its primitives. The demo app depends on all four libraries. Everything shares one set of **peer dependencies**, which the consuming app provides.
+`components-ui` is the base. Each domain package depends on it through `workspace:*` and uses some of its components. The demo app depends on all four libraries. All packages share one set of **peer dependencies**, which the app that uses them must install.
 
 ```mermaid
 flowchart TD
@@ -40,7 +65,7 @@ flowchart TD
         comp["components-ui"]
     end
 
-    subgraph peers["Peer dependencies (provided by the consumer)"]
+    subgraph peers["Peer dependencies (installed by the consumer)"]
         react["react / react-dom<br/>18.0.0 (exact)"]
         mui["@mui/material ^5<br/>@emotion/react ^11<br/>@emotion/styled ^11"]
         router["react-router-dom ^6"]
@@ -61,11 +86,11 @@ flowchart TD
     profile -.-> peers
 ```
 
-Solid arrows are `workspace:*` dependencies. Dotted arrows are peer dependencies, which are never bundled.
+Solid arrows are `workspace:*` dependencies. Dotted arrows are peer dependencies. Peer dependencies are never bundled.
 
 ### Build pipeline: source → `dist/` → consumers
 
-Each library builds with **tsup** from a single entry point, `src/index.ts`. Peer dependencies, plus `components-ui` in the domain packages, are marked `external`, so they are never bundled.
+Each library is built with **tsup** from one entry file, `src/index.ts`. Peer dependencies are marked `external`, so they are not bundled. In the domain packages, `components-ui` is `external` too.
 
 ```mermaid
 flowchart LR
@@ -77,7 +102,7 @@ flowchart LR
     pkg --> consumer["Dependent packages<br/>& demo-app"]
 ```
 
-> **Important:** consumers type-check against the **built** `dist/`, not the source, and `dist/` is gitignored. After editing a library, rebuild it (`pnpm --filter <pkg> build`). Until you do, dependents keep seeing the old API. This is why `pnpm typecheck` builds everything first.
+> **Important:** other packages read the **built** `dist/` folder, not the source. `dist/` is not committed to git. After you edit a library, rebuild it (`pnpm --filter <pkg> build`). Until you do, other packages still see the old code. That is why `pnpm typecheck` builds everything first.
 
 ### Demo app structure
 
@@ -98,7 +123,7 @@ flowchart TD
     layout --> show["/showcase<br/><i>old vs. new components side by side</i>"]
 ```
 
-`AppLayout` has a live switch, "New grouped navigation (beta)", that flips between the original `Sidebar` and its replacement `NavigationPanel` with no redeploy. `ShowcasePage` renders the deprecated components next to their replacements.
+`AppLayout` has a switch, "New grouped navigation (beta)". It swaps between the old `Sidebar` and its replacement `NavigationPanel` while the app runs. `ShowcasePage` shows the deprecated components next to their replacements.
 
 ---
 
@@ -110,40 +135,40 @@ flowchart TD
 | --- | --- |
 | `Button` | Variants and sizes (`ButtonVariant`, `ButtonSize`) |
 | `Input` | A `TextField` wrapper with `label` / `errorMessage` / `helperText` |
-| `Select` | A select field driven by `SelectOption[]` |
+| `Select` | A select field built from `SelectOption[]` |
 | `CalendarField` | A date field built on `TextField`, with error and helper text |
 | `DatePicker` | ⚠️ **Deprecated.** Use `CalendarField` |
-| `Checkbox` | A labelled checkbox |
-| `Radio` | A radio group driven by `RadioOption[]` |
+| `Checkbox` | A checkbox with a label |
+| `Radio` | A radio group built from `RadioOption[]` |
 | `Modal` | A dialog |
 | `Card` | A content container |
 | `Badge` | A status badge (`BadgeVariant`) |
 | `Alert` | An inline alert (`AlertVariant`) |
 | `Spinner` | A loading indicator (`SpinnerSize`) |
 | `Avatar` | An image or initials avatar (`AvatarSize`) |
-| `Tooltip` | A hover or focus tooltip |
+| `Tooltip` | A tooltip on hover or focus |
 
 ### `@mansi-manhas/auth-ui`
 
 | Component | Purpose |
 | --- | --- |
-| `LoginForm` | Email and password login, typed as `LoginFormData` |
-| `SignupForm` | Account registration (`SignupFormData`) |
-| `ForgotPasswordForm` | Request a password reset (`ForgotPasswordFormData`) |
+| `LoginForm` | Email and password login (`LoginFormData`) |
+| `SignupForm` | Account sign-up (`SignupFormData`) |
+| `ForgotPasswordForm` | Ask for a password reset (`ForgotPasswordFormData`) |
 | `ResetPasswordForm` | Set a new password (`ResetPasswordFormData`) |
-| `PasswordInput` | A password field with a show/hide toggle |
+| `PasswordInput` | A password field with a show/hide button |
 | `SocialLoginButtons` | OAuth provider buttons (`SocialProvider`, `SocialLoginOption`) |
 
 ### `@mansi-manhas/navigation-ui`
 
 | Component | Purpose |
 | --- | --- |
-| `Navbar` | Top application bar |
-| `NavigationPanel` | Side navigation grouped into titled `NavigationSection`s. The permanent replacement for `Sidebar` |
-| `Sidebar` | Side navigation driven by a nested `SidebarItem` tree. Being replaced by `NavigationPanel` |
-| `Breadcrumbs` | Breadcrumb trail. Use the `trail` prop; `items` is ⚠️ **deprecated** |
+| `Navbar` | Top app bar |
+| `NavigationPanel` | Side navigation, grouped into titled `NavigationSection`s. The permanent replacement for `Sidebar` |
+| `Sidebar` | Side navigation built from a nested `SidebarItem` tree. Being replaced by `NavigationPanel` |
+| `Breadcrumbs` | Breadcrumb trail. Use the `trail` prop. `items` is ⚠️ **deprecated** |
 | `Tabs` | Tab bar (`TabItem[]`) |
-| `DropdownMenu` | Generic menu (`DropdownMenuItem[]`) |
+| `DropdownMenu` | General menu (`DropdownMenuItem[]`) |
 | `UserMenu` | Avatar menu for account actions |
 
 Shared types: `NavItem`, `SidebarItem`.
@@ -153,11 +178,11 @@ Shared types: `NavItem`, `SidebarItem`.
 | Component | Purpose |
 | --- | --- |
 | `UserProfileCard` | A summary card for a user |
-| `UserAvatar` | An avatar with presence status (`UserPresenceStatus`) |
+| `UserAvatar` | An avatar with an online status (`UserPresenceStatus`) |
 | `UserDetails` | A key/value list of user details |
 | `ProfileHeader` | A profile page header |
 | `ProfileForm` | An editable profile form (`ProfileFormData`) |
-| `AccountSettings` | Account and notification preferences (`NotificationPreferences`) |
+| `AccountSettings` | Account and notification settings (`NotificationPreferences`) |
 
 Shared type: `UserProfile`.
 
@@ -171,9 +196,9 @@ import { Breadcrumbs } from "@mansi-manhas/navigation-ui";
 <Breadcrumbs trail={[{ title: "Settings" }]} />;
 ```
 
-The consuming app must install the peer dependencies: `react@18.0.0`, `react-dom@18.0.0`, `@mui/material@^5`, `@emotion/react@^11`, `@emotion/styled@^11` and `react-router-dom@^6`.
+The app that uses these packages must install the peer dependencies: `react@18.0.0`, `react-dom@18.0.0`, `@mui/material@^5`, `@emotion/react@^11`, `@emotion/styled@^11` and `react-router-dom@^6`.
 
-To install from GitHub Packages, add this to your `.npmrc`:
+To install from GitHub Packages, add this line to your `.npmrc`:
 
 ```ini
 @mansi-manhas:registry=https://npm.pkg.github.com/
@@ -181,29 +206,29 @@ To install from GitHub Packages, add this to your `.npmrc`:
 
 ### Component conventions
 
-- Components are **named exports only**. There are no default exports.
-- Components wrap MUI primitives, often `TextField`.
-- They use `React.forwardRef` with a `displayName` where refs make sense.
-- Accessibility is wired with `React.useId()` and `aria-describedby`.
-- Form-like components take `label`, `errorMessage` and `helperText` props.
-- **The public API is `src/index.ts`.** A component isn't public until it is re-exported there.
+- Components use **named exports only**. No default exports.
+- Components wrap MUI components, often `TextField`.
+- They use `React.forwardRef` with a `displayName` where refs are useful.
+- Accessibility uses `React.useId()` and `aria-describedby`.
+- Form components take `label`, `errorMessage` and `helperText` props.
+- **The public API is `src/index.ts`.** A component is not public until it is exported there.
 
 ---
 
 ## Getting started
 
-The repo uses **pnpm only**. The version is pinned to `pnpm@12.0.0` through `packageManager`.
+Use **pnpm only**. The version is pinned to `pnpm@12.0.0` in `packageManager`.
 
 ```bash
-pnpm install
-pnpm build          # build all libraries (required before the demo app can type-check)
-pnpm dev:demo       # http://localhost:5173
+pnpm install        # install all dependencies and link the packages together
+pnpm build          # build all libraries (the demo app needs this first)
+pnpm dev:demo       # start the demo app at http://localhost:5173
 ```
 
-To work on a library with live reload, run its watcher next to the demo app:
+To edit a library and see changes live, run its watcher in a second terminal:
 
 ```bash
-pnpm --filter @mansi-manhas/navigation-ui dev   # tsup --watch
+pnpm --filter @mansi-manhas/navigation-ui dev   # rebuilds dist/ on every save
 pnpm dev:demo
 ```
 
@@ -214,18 +239,55 @@ pnpm dev:demo
 | `pnpm build` | Builds every package (tsup for the libraries, tsc + Vite for the demo app) |
 | `pnpm --filter @mansi-manhas/<pkg> build` | Builds one package |
 | `pnpm typecheck` | Builds everything, then runs `tsc --noEmit` in every package |
-| `pnpm lint:versions` | Runs syncpack to check that peer dependency ranges are consistent |
-| `pnpm run publish:verify` | Packs each publishable package and fails if any `workspace:` range survives |
-| `node scripts/find-breadcrumbs-usage.mjs` | Lists which `<Breadcrumbs>` call sites still use the deprecated `items` prop |
-| `node scripts/demo-legacy-consumer.mjs` | Installs navigation-ui into throwaway React 17 and 18 fixtures. Needs network access |
+| `pnpm lint:versions` | Runs syncpack to check that peer dependency ranges match |
+| `pnpm run publish:verify` | Packs each publishable package and fails if any `workspace:` range is left |
+| `node scripts/find-breadcrumbs-usage.mjs` | Lists `<Breadcrumbs>` call sites that still use the deprecated `items` prop |
+| `node scripts/demo-legacy-consumer.mjs` | Installs navigation-ui into test React 17 and 18 apps. Needs network access |
 
-The repo has no test runner. Use `pnpm typecheck` and the demo app to verify changes.
+There is no test runner. Use `pnpm typecheck` and the demo app to check your changes.
+
+---
+
+## Developer workflow: edit → version → build → publish
+
+These are the steps to change a library and release it. You **don't** edit the version in `package.json` yourself. `pnpm changeset version` does it for you.
+
+```mermaid
+flowchart LR
+    a["1. Edit code<br/>in packages/&lt;pkg&gt;/src"] --> b["2. Check it<br/>pnpm typecheck<br/>pnpm dev:demo"]
+    b --> c["3. pnpm changeset<br/><i>pick packages + bump type</i>"]
+    c --> d["4. pnpm changeset version<br/><i>updates package.json + CHANGELOG</i>"]
+    d --> e["5. pnpm build"]
+    e --> f["6. pnpm run publish:verify"]
+    f --> g["7. git commit"]
+    g --> h["8. pnpm changeset publish"]
+    h --> i["9. git push"]
+```
+
+```bash
+# 1. Edit the code, then check it
+pnpm typecheck
+pnpm dev:demo
+
+# 2. Record the change: pick the packages and patch / minor / major
+pnpm changeset
+
+# 3. Release
+pnpm changeset version       # bumps versions in package.json, writes CHANGELOG.md
+pnpm build                   # dist/ is not committed, so build before publishing
+pnpm run publish:verify      # fails if a workspace:* dependency would be published
+git add . && git commit -m "Version Packages"
+pnpm changeset publish       # publishes to GitHub Packages
+git push
+```
+
+You need a GitHub token in `~/.npmrc` to publish. Full details, first-publish steps and more diagrams are in [`docs/important_commands.md`](docs/important_commands.md).
 
 ---
 
 ## Safe refactoring patterns
 
-The demo shows four kinds of breaking change and how each one is handled safely. The full walkthrough is in [`docs/demo-safe-refactoring.md`](docs/demo-safe-refactoring.md).
+The demo shows four kinds of breaking change and how to handle each one safely. The full walkthrough is in [`docs/demo-safe-refactoring.md`](docs/demo-safe-refactoring.md).
 
 ```mermaid
 flowchart TD
@@ -242,29 +304,19 @@ flowchart TD
 
 The rules behind all four patterns:
 
-- **Never use throwaway names** like `XyzNew` or `XyzV2`. Either keep the name and add a prop, or give the replacement its permanent name from day one.
-- Mark deprecations with a `@deprecated` JSDoc tag, including on the `index.ts` re-export. Also log a dev-only `console.warn` **once**, guarded by `process.env.NODE_ENV`.
-- Additive and deprecating changes are **minor**. Removals and peer-floor bumps are **major**.
+- **Never use temporary names** like `XyzNew` or `XyzV2`. Either keep the name and add a prop, or give the replacement its final name from day one.
+- Mark deprecations with a `@deprecated` JSDoc tag, also on the `index.ts` export. Also log a dev-only `console.warn` **once**, checked with `process.env.NODE_ENV`.
+- Adding or deprecating is **minor**. Removing something or raising a peer floor is **major**.
 
 ---
 
 ## Versioning and release
 
-Releases are managed with [Changesets](https://github.com/changesets/changesets). Every change to a published package needs a `.changeset/*.md` file (`pnpm changeset`). Don't edit versions or `CHANGELOG.md` by hand.
+Releases use [Changesets](https://github.com/changesets/changesets). Every change to a published package needs a `.changeset/*.md` file (`pnpm changeset`). Don't edit versions or `CHANGELOG.md` by hand.
 
-```mermaid
-flowchart LR
-    a["pnpm changeset<br/><i>describe change</i>"] --> b["pnpm changeset version<br/><i>bump + CHANGELOG</i>"]
-    b --> c["pnpm build"]
-    c --> d["pnpm run publish:verify<br/><i>no workspace: leaks</i>"]
-    d --> e["git commit"]
-    e --> f["pnpm changeset publish<br/><i>→ GitHub Packages</i>"]
-    f --> g["git push"]
-```
-
-- **Always publish with pnpm** (`pnpm publish` or `pnpm changeset publish`), never `npm publish`. Only pnpm rewrites `workspace:*` to real versions. If the literal `workspace:*` ships, installs fail for every consumer.
-- A package's **first** publish must be done manually: `cd packages/<name> && pnpm publish --no-git-checks`. GitHub Packages returns 404 for unknown packages, and Changesets treats that as fatal.
-- The CI release workflow is currently disabled and saved as `.github/workflows/release.yml.txt`. See [`docs/pending.md`](docs/pending.md) for details.
+- **Always publish with pnpm** (`pnpm publish` or `pnpm changeset publish`), never `npm publish`. Only pnpm replaces `workspace:*` with real versions. If `workspace:*` is published as-is, installs fail for every consumer.
+- A package's **first** publish must be done by hand: `cd packages/<name> && pnpm publish --no-git-checks`. GitHub Packages returns 404 for a package it doesn't know yet, and Changesets stops on that error.
+- The CI release workflow is turned off. It is saved as `.github/workflows/release.yml.txt`. See [`docs/pending.md`](docs/pending.md).
 
 ---
 
@@ -273,17 +325,93 @@ flowchart LR
 ```
 .
 ├── packages/
-│   ├── components-ui/     # base primitives
+│   ├── components-ui/     # base components
 │   ├── auth-ui/           # auth forms
 │   ├── navigation-ui/     # navigation components
 │   ├── user-profile-ui/   # profile components
-│   └── demo-app/          # Vite consumer app (private)
-├── scripts/               # audit, publish-verify, legacy-consumer scripts
+│   └── demo-app/          # Vite app that uses the libraries (private)
+├── scripts/               # audit, publish-verify and legacy-consumer scripts
 ├── docs/                  # talk walkthrough, command reference, open issues
 ├── .changeset/            # pending changesets
-├── .syncpackrc            # peer-range consistency rules
-└── tsconfig.base.json     # shared TS config
+├── .syncpackrc            # rules for matching peer ranges
+└── tsconfig.base.json     # shared TypeScript config
 ```
+
+---
+
+## Tools: pnpm and tsup
+
+### pnpm
+
+pnpm is a package manager, like npm or yarn. This repo uses it for two reasons:
+
+- **Workspaces.** pnpm links the packages in `packages/*` to each other. A dependency like `"@mansi-manhas/components-ui": "workspace:*"` points to the local folder, not the registry. When you publish, pnpm replaces `workspace:*` with the real version number.
+- **Speed and disk space.** pnpm stores each package version once on your machine and links to it.
+
+**When to use it:** any repo with several packages in one place. Also any project where you want fast, strict installs.
+
+Basics:
+
+```bash
+pnpm install                          # install everything
+pnpm add <dep> --filter <pkg>         # add a dependency to one package
+pnpm add -Dw <dep>                    # add a dev dependency to the repo root
+pnpm --filter <pkg> <script>          # run a script in one package
+pnpm -r run <script>                  # run a script in every package
+```
+
+The list of packages is in `pnpm-workspace.yaml`.
+
+### tsup
+
+tsup is a build tool for TypeScript libraries. It is built on esbuild, so it is fast. With a short config it produces everything a library needs:
+
+- `dist/index.js` (CommonJS, for `require`)
+- `dist/index.mjs` (ES modules, for `import`)
+- `dist/index.d.ts` (TypeScript types)
+
+**When to use it:** to build a library that other code imports. Don't use it for an app: an app needs a dev server and an HTML bundle, so use Vite for that (as the demo app does).
+
+Basics, from `packages/navigation-ui/tsup.config.ts`:
+
+```ts
+import { defineConfig } from "tsup";
+
+export default defineConfig({
+  entry: ["src/index.ts"],   // the one file that lists the public API
+  format: ["cjs", "esm"],    // build both module formats
+  dts: true,                 // generate .d.ts type files
+  sourcemap: true,
+  clean: true,               // empty dist/ before each build
+  external: ["react", "react-dom", "@mui/material", "@mansi-manhas/components-ui"],
+});
+```
+
+```bash
+tsup            # build once (the package's "build" script)
+tsup --watch    # rebuild on every save (the package's "dev" script)
+```
+
+`external` lists packages that tsup must **not** bundle. Peer dependencies always go here. If they were bundled, the app would load two copies of React.
+
+---
+
+## Is this a microfrontend architecture?
+
+**No.** This is a **shared component library** monorepo.
+
+| | This repo | Microfrontends |
+| --- | --- | --- |
+| What is shared | npm packages with components | Whole, separately running apps |
+| When they are combined | At **build time**. The app installs the packages and bundles them. | At **run time**. The browser loads each app from its own URL. |
+| Deployment | One app, one deploy. A library update needs the app to upgrade and redeploy. | Each microfrontend deploys on its own, without redeploying the others. |
+| Tools | pnpm, tsup, Changesets, npm registry | Module Federation, single-spa, import maps |
+
+The demo app is one single app that imports libraries. The packages here are split by **domain** (auth, navigation, profile), which looks a bit like microfrontends. But they are not deployed or loaded on their own.
+
+The two ideas work well together. In a microfrontend setup, every microfrontend can install these same packages, so they all look the same.
+
+---
 
 ## Further reading
 

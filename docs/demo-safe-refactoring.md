@@ -1,75 +1,101 @@
 # Demo: Safe Refactoring — Four Kinds of Breaking Change
 
-Backing demo for the talk "Safe Refactoring: The Cost of Change at Scale."
-Four patterns, deliberately different in shape and severity:
+This is the demo for the talk "Safe Refactoring: The Cost of Change at Scale."
+It shows four patterns:
 
-1. **A small breaking change (prop rename)** — handled *inside the same
-   component*, no new export name ever introduced.
-2. **A large breaking change (different functionality)** — genuinely needs a
-   new component, so it gets a real, permanent name from day one and is
-   rolled out behind a feature flag instead of a big-bang swap.
-3. **A whole-component deprecation (the actual DatePicker story)** — the old
-   component isn't fixable with a new prop, so the *entire component* is
-   marked deprecated, in place, while a permanently-named replacement takes
-   over.
-4. **A breaking change with no source diff at all** — bumping a
-   `peerDependencies` floor (React 17→18, MUI v4→v5, react-router v5→v6) is
-   itself a semver-major event, because it changes what the *consumer*
-   must already have installed, not what the library does.
+1. **Small change (rename a prop).** Fix it inside the same component. No new
+   component name.
+2. **Big change (new behavior).** Build a new component with its final name.
+   Roll it out behind a feature flag.
+3. **Replace a whole component (the DatePicker story).** The old component
+   can't be fixed with a new prop. Mark the whole component deprecated and
+   add a replacement with its final name.
+4. **Breaking change with no code change.** Raising a `peerDependencies`
+   floor (React 17→18, MUI v4→v5, react-router v5→v6) is a major version
+   bump. It changes what the consumer must have installed.
 
-The naming rule behind patterns 1-3: never introduce a name you intend to
-delete later (`XyzNew`, `XyzV2`). If the change is small enough to fit in the
-existing component, keep the name. If it's big enough to need a new
-component, give it the name it will have forever. Pattern 4 is the reminder
-that this rule doesn't cover everything — some breaking changes live entirely
-in `package.json`, and semver has to be followed there too.
+**The naming rule (patterns 1–3):** never ship a name you plan to delete
+later, like `XyzNew` or `XyzV2`. If the change fits the old component, keep
+the old name. If it needs a new component, give it its final name from day
+one.
+
+Pattern 4 shows the rule doesn't cover everything. Some breaking changes live
+only in `package.json`, and semver applies there too.
+
+### Which pattern do I need?
+
+```mermaid
+flowchart TD
+    A[I need to make a breaking change] --> B{Does any source code change?}
+    B -- No, only a peer dependency floor --> P4[Pattern 4<br/>Major version bump]
+    B -- Yes --> C{Does the new behavior fit<br/>as a prop on the old component?}
+    C -- Yes --> P1[Pattern 1<br/>Add new prop, deprecate old prop]
+    C -- No --> D{Is the old component<br/>being retired now?}
+    D -- Not yet, test first --> P2[Pattern 2<br/>New component behind a feature flag]
+    D -- Yes --> P3[Pattern 3<br/>Deprecate whole component,<br/>add replacement]
+```
 
 ---
 
 ## Pattern 1 — deprecate a prop, not the component (`Breadcrumbs`)
 
-`Breadcrumbs` (`packages/navigation-ui/src/components/Breadcrumbs.tsx`) is
-rendered on every page of `demo-app` (Dashboard, Settings, Profile,
-Showcase) — the same way a shared DatePicker would render on every page of 8
-different applications.
+`Breadcrumbs` (`packages/navigation-ui/src/components/Breadcrumbs.tsx`) is on
+every page of `demo-app`: Dashboard, Settings, Profile, Showcase. This is like
+a shared DatePicker used on every page of 8 apps.
 
-Current state in the repo:
+What's in the repo now:
 
-- `Breadcrumbs` — same component, same import, forever. It now accepts a
-  deprecated `items` prop (`{ label, href?, onClick? }[]`, caller repeats
-  "Home" every time) **and** a new `trail` prop (`{ title, href?, onClick? }[]`,
-  "Home" injected automatically). Passing `items` logs a dev-only console
-  warning, once.
-- `packages/demo-app/src/pages/DashboardPage.tsx` — migrated to `trail`.
-- `SettingsPage` / `ProfilePage` / `ShowcasePage` — still on `items`,
-  untouched, still fully working.
-- `scripts/find-breadcrumbs-usage.mjs` — audit script listing every call
-  site and which prop it uses.
-- `.changeset/breadcrumbs-trail-prop.md` — a **minor** bump, because nothing
-  broke.
+- `Breadcrumbs` keeps the same name and import. It accepts two props:
+  - `items` (deprecated): `{ label, href?, onClick? }[]`. The caller adds
+    "Home" every time.
+  - `trail` (new): `{ title, href?, onClick? }[]`. "Home" is added for you.
+  - Using `items` logs a dev-only console warning, once.
+- `packages/demo-app/src/pages/DashboardPage.tsx` uses `trail`.
+- `SettingsPage`, `ProfilePage`, `ShowcasePage` still use `items`. They are
+  unchanged and still work.
+- `scripts/find-breadcrumbs-usage.mjs` lists every call site and which prop
+  it uses.
+- `.changeset/breadcrumbs-trail-prop.md` is a **minor** bump, because
+  nothing broke.
 
-Verified: both props render byte-identical MUI/emotion markup for equivalent
-data, and the deprecation warning fires exactly once with a clear migration
-message (checked via `react-dom/server` against the real built `dist/`).
+Checked: both props render the exact same MUI/emotion HTML for the same data.
+The warning fires exactly once with a clear message. (Tested with
+`react-dom/server` against the built `dist/`.)
 
-### Act 1 — what the naive version of this looks like (live-break, then revert)
+### The prop's lifecycle
 
-The point: prove the compiler is not a safety net here. `demo-app`
-type-checks against `navigation-ui`'s **built** `dist/index.d.ts`, not its
-source — a source change is invisible to every consumer until the library is
-rebuilt.
-
-```bash
-# Make the "obviously fine" breaking change directly in Breadcrumbs.tsx:
-# rename `items` -> `trail` and `label` -> `title` in place, with no
-# backward-compatible prop, and no BreadcrumbsProps dual shape.
-
-pnpm --filter @mansi-manhas/navigation-ui build     # the change becomes real
-pnpm --filter @mansi-manhas/demo-app typecheck      # now it breaks, everywhere, at once
+```mermaid
+flowchart LR
+    A["v3.x minor<br/>add trail<br/>deprecate items"] --> B["Teams migrate<br/>call sites"]
+    B --> C{"Audit script:<br/>any items left?"}
+    C -- Yes --> B
+    C -- "No, list is empty" --> D["v4.0 major<br/>delete items"]
 ```
 
-Verified real output — four call sites fail simultaneously, all in files
-owned by whoever owns `demo-app`, not by whoever made the change:
+### Act 1 — the naive version (break it live, then revert)
+
+Point: the compiler won't save you here. `demo-app` type-checks against
+`navigation-ui`'s **built** `dist/index.d.ts`, not its source. Consumers
+don't see a source change until the library is rebuilt.
+
+```mermaid
+flowchart LR
+    S["Breadcrumbs.tsx<br/>(source)"] -- "pnpm build" --> D["dist/index.d.ts"]
+    D -- "pnpm typecheck" --> A["demo-app pages"]
+    S -. "consumers never<br/>read this directly" .-> A
+```
+
+```bash
+# Make the "obviously fine" change directly in Breadcrumbs.tsx:
+# rename `items` -> `trail` and `label` -> `title`, with no
+# backward-compatible prop and no dual BreadcrumbsProps shape.
+
+pnpm --filter @mansi-manhas/navigation-ui build     # now the change is real
+pnpm --filter @mansi-manhas/demo-app typecheck      # everything breaks at once
+```
+
+Real output. Four call sites fail together, all in files owned by the
+`demo-app` owner, not the person who made the change:
 
 ```
 src/pages/DashboardPage.tsx(19,20): error TS2322: Type '{ items: (...)[]; }' is not assignable to type 'IntrinsicAttributes & BreadcrumbsProps'.
@@ -79,26 +105,39 @@ src/pages/SettingsPage.tsx(17,20): error TS2322: ... Property 'items' does not e
 src/pages/ShowcasePage.tsx(38,20): error TS2322: ... Property 'items' does not exist ...
 ```
 
-Talking point: the code change took thirty seconds. Fixing four call sites
-across pages you may not own, on someone else's release schedule, is the
-actual cost — and it's a coordination cost, not a coding one.
+Talking point: the code change took thirty seconds. The real cost is fixing
+four call sites in pages you may not own, on someone else's schedule. That's
+a coordination cost, not a coding cost.
+
+Revert:
 
 ```bash
 git checkout -- packages/navigation-ui/src/components/Breadcrumbs.tsx
-pnpm --filter @mansi-manhas/navigation-ui build     # restore dist/ to the real state
+pnpm --filter @mansi-manhas/navigation-ui build     # put dist/ back
 ```
 
-### Act 2 — the safe version, already in the repo
+### Act 2 — the safe version (already in the repo)
 
-Run the app (`pnpm dev:demo`), open the dev console, navigate between pages:
+Run `pnpm dev:demo`, open the dev console, and move between pages:
 
-- Dashboard renders via `trail` — pixel-identical to the rest.
-- Settings / Profile / Showcase render via `items` — a console warning fires
-  once, naming the replacement prop and the audit script.
+- Dashboard uses `trail`. It looks identical to the other pages.
+- Settings, Profile, Showcase use `items`. A warning fires once. It names
+  the new prop and the audit script.
 
-Same component the whole time. Nobody changes an import statement.
+```mermaid
+flowchart TD
+    B["Breadcrumbs<br/>(one component)"]
+    D["DashboardPage"] -- "trail" --> B
+    S["SettingsPage"] -- "items (deprecated)" --> B
+    P["ProfilePage"] -- "items (deprecated)" --> B
+    W["ShowcasePage"] -- "items (deprecated)" --> B
+    B --> R["Same HTML output"]
+    B -. "items used" .-> C["console.warn, once"]
+```
 
-### Act 3 — the coordination problem doesn't go away, it becomes visible
+Same component the whole time. No import changes.
+
+### Act 3 — the coordination problem is still there, but now you can see it
 
 ```bash
 node scripts/find-breadcrumbs-usage.mjs
@@ -118,109 +157,157 @@ Still on deprecated `items` prop (3):
 3 call site(s) across 1 package(s) still need a coordinated PR before the `items` prop can be deleted.
 ```
 
-In this repo it's one package and three files. At the scale the talk
-describes — 8 applications, several teams — this same script is the
-difference between "we think most people have migrated" and an actual list
-of names and PRs. The script finds the call sites; it does not make other
-teams merge them. `items` only gets deleted, and the major version only
-ships, once that list is empty.
+Here it's one package and three files. With 8 apps and several teams, this
+script turns "we think most people migrated" into a real list of files and
+owners. It finds the call sites. It doesn't make other teams merge their
+PRs. `items` is deleted, and the major version ships, only when the list is
+empty.
 
 ---
 
-## Pattern 2 — deprecate the functionality, replace the component (`Sidebar` → `NavigationPanel`)
+## Pattern 2 — new behavior, new component (`Sidebar` → `NavigationPanel`)
 
-`Sidebar` isn't a per-page component like `Breadcrumbs` — it's mounted once,
-in `AppLayout`, and persists across every route in the app. If a shared
-DatePicker's *behavior* needed to change (not just a prop name — e.g. adding
-range selection, changing its whole interaction model), this is the closer
-analogy: you can't express "grouped sections with headers" as a new prop on
-a component built around a flat/nested item list. It needs a new component.
+`Sidebar` is not per-page like `Breadcrumbs`. It is mounted once, in
+`AppLayout`, and stays on screen across every route. It's the closer match
+for a DatePicker whose *behavior* must change (for example, adding range
+selection). "Grouped sections with headers" can't be a new prop on a
+component built around a nested item list. It needs a new component.
 
-The naming decision this time: **don't call it `SidebarNew`.** A disposable
-name means whoever adopts it early has to migrate *again* later when it gets
-its real name. `NavigationPanel` is the permanent name — there is no planned
-future rename.
+**Naming:** don't call it `SidebarNew`. Early adopters of a temporary name
+have to migrate again when it gets its real name. `NavigationPanel` is the
+final name. No rename is planned.
 
-Current state in the repo:
+What's in the repo now:
 
-- `Sidebar` (`packages/navigation-ui/src/components/Sidebar.tsx`) — unchanged. Takes a flat/nested `items: SidebarItem[]` tree with per-node expand/collapse.
-- `NavigationPanel` (`packages/navigation-ui/src/components/NavigationPanel.tsx`) — the replacement, for real, forever. Takes `sections: NavigationSection[]` — named groups with headers, no nested tree. This is a genuine information-architecture change: migrating means re-modeling your nav data, not find-and-replacing an import.
-- `packages/demo-app/src/layout/AppLayout.tsx` — renders **both**, gated by a live "New grouped navigation (beta)" `Switch` in the header. Flip it and the sidebar visually changes shape immediately; flip it back and you're on the old one instantly — zero redeploy, zero import changes anywhere else.
-- `.changeset/navigation-panel.md` — a **minor** bump. `Sidebar` isn't deprecated yet.
+- `Sidebar` (`packages/navigation-ui/src/components/Sidebar.tsx`):
+  unchanged. Takes a nested `items: SidebarItem[]` tree. Each node can
+  expand and collapse.
+- `NavigationPanel` (`packages/navigation-ui/src/components/NavigationPanel.tsx`):
+  the permanent replacement. Takes `sections: NavigationSection[]`, which
+  are named groups with headers and no nesting. Migrating means reshaping
+  your nav data, not just changing an import.
+- `packages/demo-app/src/layout/AppLayout.tsx`: renders **both**, picked by
+  a "New grouped navigation (beta)" `Switch` in the header. Flip it and the
+  sidebar changes at once. Flip it back and you're on the old one. No
+  redeploy, no import changes.
+- `.changeset/navigation-panel.md`: a **minor** bump. `Sidebar` is not
+  deprecated yet.
+
+```mermaid
+flowchart TD
+    L["AppLayout"] --> F{"Switch:<br/>New grouped navigation (beta)"}
+    F -- Off --> S["Sidebar<br/>items: nested tree"]
+    F -- On --> N["NavigationPanel<br/>sections: grouped, flat"]
+    S --> R["Same routes, same links"]
+    N --> R
+```
 
 ### Live demo
 
-1. Run `pnpm dev:demo`, log in, land on the dashboard.
-2. Point out the flat `Sidebar`: "Account" is a collapsible child node mixed into a single list.
-3. Flip "New grouped navigation (beta)" in the top bar. Same routes, same links, now organized into "Workspace" and "Account" sections with headers, no nesting.
-4. Flip it back. Nothing broke, nothing reloaded, no code changed.
+1. Run `pnpm dev:demo`, log in, go to the dashboard.
+2. Show the old `Sidebar`: "Account" is a collapsible child inside one list.
+3. Turn on "New grouped navigation (beta)". Same routes and links, now in
+   "Workspace" and "Account" sections with headers, no nesting.
+4. Turn it off. Nothing broke, nothing reloaded, no code changed.
 
-Talking point: this is what a feature flag is *for* in this kind of
-migration — not a permanent architecture, but a way to prove the new
-component is safe with a subset of traffic before anyone commits to it. Only
-once that's validated does `Sidebar` get its own deprecation warning (like
-`Breadcrumbs`'s `items` prop did) and its own audit script — the same Act 3
-pattern, run again, once there's real usage data to justify starting the
-clock on removal.
+### The rollout
+
+```mermaid
+flowchart LR
+    A["Ship NavigationPanel<br/>(minor)"] --> B["Feature flag:<br/>try on some traffic"]
+    B --> C{"Safe?"}
+    C -- No --> B
+    C -- Yes --> D["Deprecate Sidebar<br/>+ warning + audit script"]
+    D --> E["Audit list empty"]
+    E --> F["Remove Sidebar<br/>(major)"]
+```
+
+Talking point: the feature flag is not a permanent design. It's how you
+prove the new component is safe with some users before anyone commits to
+it. Only after that does `Sidebar` get a deprecation warning and an audit
+script — the same Act 3 steps as Pattern 1, run again, once real usage data
+justifies starting the removal clock.
 
 ---
 
 ## Pattern 3 — deprecate the whole component (`DatePicker` → `CalendarField`)
 
-This is the pattern the talk is actually named for. `Breadcrumbs` could grow
-a second prop because the new behavior fit inside the same component shape.
-`DatePicker` can't: it's a bare native `<input type="date">` that predates
-this package's shared field styling entirely — no error state, no helper
-text, not built on the `TextField` foundation every other form control
-(`Input`, `Select`) shares. There's no prop you can bolt on to fix that; the
-whole component has to be replaced.
+This is the pattern the talk is named for. `Breadcrumbs` could add a second
+prop because the new behavior fit the same component. `DatePicker` can't.
+It's a bare native `<input type="date">` that is older than the package's
+shared field styling. It has no error state and no helper text, and it is
+not built on `TextField` like `Input` and `Select`. No new prop fixes that.
+The whole component must be replaced.
 
-Current state in the repo:
+What's in the repo now:
 
-- `DatePicker` (`packages/components-ui/src/components/DatePicker.tsx`) —
-  unchanged, still works exactly as before. The **entire component** carries
-  a `@deprecated` JSDoc tag (visible in editors on import, not just one
-  prop) and logs a dev-only console warning, once, the first time it renders.
-- `CalendarField` (`packages/components-ui/src/components/CalendarField.tsx`)
-  — the replacement, for real, forever, no `V2`/`New` in the name. Same
-  props shape as `Input`/`Select` (`label`, `errorMessage`, `helperText`),
-  built on `TextField`, so it inherits error/helper/disabled styling for
-  free instead of reimplementing it.
-- `packages/demo-app/src/pages/ShowcasePage.tsx` — its own "Date picker" tab
-  renders both, side by side, under "Date pickers — deprecated component,
-  new component".
-- `.changeset/datepicker-calendarfield.md` — a **minor** bump. Nothing
-  broke; `DatePicker` still works, it's just marked for future removal.
+- `DatePicker` (`packages/components-ui/src/components/DatePicker.tsx`):
+  unchanged, still works. The **whole component** has a `@deprecated` JSDoc
+  tag (editors show it on import) and logs a dev-only console warning once,
+  on first render.
+- `CalendarField` (`packages/components-ui/src/components/CalendarField.tsx`):
+  the permanent replacement, no `V2`/`New` in the name. Same props as
+  `Input`/`Select` (`label`, `errorMessage`, `helperText`). Built on
+  `TextField`, so it gets error, helper, and disabled styling for free.
+- `packages/demo-app/src/pages/ShowcasePage.tsx`: the "Date picker" tab
+  shows both side by side, under "Date pickers — deprecated component, new
+  component".
+- `.changeset/datepicker-calendarfield.md`: a **minor** bump. Nothing broke.
+  `DatePicker` still works; it's just marked for removal.
+
+```mermaid
+flowchart TB
+    subgraph Old["DatePicker (deprecated)"]
+        O1["native input type=date"]
+        O2["no error state<br/>no helper text"]
+    end
+    subgraph New["CalendarField (replacement)"]
+        T["MUI TextField"] --> N1["label / errorMessage / helperText"]
+    end
+    subgraph Family["Same foundation as"]
+        I["Input"]
+        S["Select"]
+    end
+    T -.-> I
+    T -.-> S
+```
 
 ### Live demo
 
 1. Run `pnpm dev:demo`, go to Components → Date picker.
-2. Open the dev console first — it's silent.
-3. Point at the "Date pickers" section: `DatePicker` renders on the left,
-   `CalendarField` on the right. The console warning fires the moment
-   `DatePicker` mounts, once, naming the replacement.
-4. Hover `DatePicker` in an editor with TS support — the whole component
-   shows as struck-through/deprecated, not just a prop.
+2. Open the dev console first. It's empty.
+3. Point at the "Date pickers" section: `DatePicker` on the left,
+   `CalendarField` on the right. The warning fires once when `DatePicker`
+   mounts, and names the replacement.
+4. Hover `DatePicker` in an editor with TS support. The whole component
+   shows as deprecated (struck through), not just one prop.
 
-Talking point: Pattern 1 (`Breadcrumbs`) and Pattern 3 (`DatePicker`) look
-similar from the outside — both log a console warning and both keep working
-— but the trigger for choosing one over the other is entirely about *shape*.
-If the new behavior is expressible as a prop on the existing component,
-add the prop and deprecate the prop. If it isn't — different foundation,
-different props, different rendering model — deprecate the whole component
-and give the replacement its permanent name immediately, exactly like
-`NavigationPanel` in Pattern 2. The naming rule is the one constant across
-all three patterns: never ship a name you plan to delete later.
+### Pattern 1 vs Pattern 3
+
+| | Pattern 1 (`Breadcrumbs`) | Pattern 3 (`DatePicker`) |
+|---|---|---|
+| What is deprecated | One prop (`items`) | The whole component |
+| Name after change | Same name | New, permanent name (`CalendarField`) |
+| Consumer changes import? | No | Yes |
+| Console warning | Once, when `items` is used | Once, on first render |
+| Changeset | Minor | Minor |
+
+Talking point: from the outside they look the same — both warn and both
+keep working. The choice depends on *shape*. If the new behavior fits as a
+prop on the existing component, add the prop and deprecate the old one. If
+it doesn't (different foundation, props, or rendering), deprecate the whole
+component and give the replacement its final name right away, like
+`NavigationPanel`. The one rule across all three: never ship a name you plan
+to delete.
 
 ---
 
 ## Pattern 4 — the breaking change hiding in `package.json`
 
-Patterns 1-3 are all about component *code*: a prop, a component body, an
-export name. This pattern is about the thing the talk actually opens with —
-React 17→18, MUI v4→v5, react-router v5→v6 — and the point is that **none of
-that code has to change for the break to happen.** Every package in this
-repo already declares a `peerDependencies` floor:
+Patterns 1–3 are about code: a prop, a component, an export name. This one
+is about what the talk opens with — React 17→18, MUI v4→v5, react-router
+v5→v6. **None of the library's code has to change for this to break
+consumers.** Every package here declares a `peerDependencies` floor:
 
 ```json
 "peerDependencies": {
@@ -231,28 +318,41 @@ repo already declares a `peerDependencies` floor:
 }
 ```
 
-If any one of those floors moves up — `react: "18.0.0"` → `"19.0.0"`,
-`react-router-dom: "^6.0.0"` → `"^7.0.0"` — that's a semver-**major** change
-for this package, even with a zero-line diff anywhere in `src/`. The break
-isn't in what the library does; it's in what the library now *requires the
-consumer to already have installed*. A consuming app still on React 17 or
-react-router v5 fails at `npm install`, before a single line of the app's
-code runs.
+Raise any floor — `react: "18.0.0"` → `"19.0.0"`, or `react-router-dom:
+"^6.0.0"` → `"^7.0.0"` — and it's a **major** change, even with zero lines
+changed in `src/`. The library does the same thing. What changed is what the
+consumer must already have installed. An app still on React 17 or
+react-router v5 fails at `npm install`, before any of its code runs.
 
-`scripts/demo-legacy-consumer.mjs` proves this with the real package as it
-is committed today — no peer ranges are edited, nothing here is
-hypothetical. It packs `@mansi-manhas/navigation-ui` (peer floor: React 18,
-react-router v6) and tries installing that exact tarball into two throwaway
-fixtures with plain `npm install`, using the public npm registry so
-`react`/`react-dom`/`react-router-dom` resolve normally:
+`scripts/demo-legacy-consumer.mjs` shows this with the real, committed
+package. No peer ranges are edited. It packs `@mansi-manhas/navigation-ui`
+(peer floor: React 18, react-router v6) and installs that tarball into two
+temporary fixtures with plain `npm install`, using the public npm registry:
 
-- A **legacy consumer** already on React 17.0.2 + react-router-dom 5.3.4 —
-  this package's peer floor *before* its last major version.
-- The **current consumer** on React 18.0.0 + react-router-dom 6.30.6 —
-  today's floor.
+- **Legacy consumer:** React 17.0.2 + react-router-dom 5.3.4. This was the
+  peer floor before the last major version.
+- **Current consumer:** React 18.0.0 + react-router-dom 6.30.6. Today's
+  floor.
 
-Same tarball, same install command, both fixtures deleted when the script
-exits — nothing here touches the repo.
+Same tarball, same command. Both fixtures are deleted when the script ends.
+The repo is not touched.
+
+```mermaid
+flowchart LR
+    P["navigation-ui tarball<br/>peer: react 18, router 6"] --> L["Legacy app<br/>React 17 + router 5"]
+    P --> C["Current app<br/>React 18 + router 6"]
+    L --> LF["npm install<br/>ERESOLVE: FAIL"]
+    C --> CP["npm install<br/>PASS"]
+```
+
+Where each kind of break shows up:
+
+```mermaid
+flowchart LR
+    I["npm install"] --> T["typecheck / build"] --> R["runtime"]
+    I -.- P4["Pattern 4:<br/>peer floor bump"]
+    T -.- P1["Pattern 1 Act 1:<br/>prop renamed in place"]
+```
 
 ### Live demo
 
@@ -260,8 +360,8 @@ exits — nothing here touches the repo.
 node scripts/demo-legacy-consumer.mjs
 ```
 
-Verified real output — the legacy consumer fails with a real `ERESOLVE`
-before npm even gets to installing anything:
+Real output. The legacy consumer fails with `ERESOLVE` before npm installs
+anything:
 
 ```
 npm error code ERESOLVE
@@ -273,16 +373,15 @@ npm error peer react@"18.0.0" from @mansi-manhas/navigation-ui@3.2.0
 [FAIL] install rejected above — before any code ran, before any test executed.
 ```
 
-...while the current consumer installs cleanly:
+The current consumer installs fine:
 
 ```
 added 89 packages, and audited 90 packages in 2s
 [PASS] install succeeded.
 ```
 
-Talking point: this is the same "coordination cost, not a coding cost"
-theme as Pattern 1's Act 3, but one level earlier in the pipeline — it's not
-even a compile-time or type error, it's a rejected `npm install`. This is
-exactly why a `peerDependencies` floor bump gets a **major** changeset here,
-the same as any other breaking change in this repo, even when nobody touched
-a single component. Semver doesn't grade on the size of the diff.
+Talking point: same "coordination cost, not coding cost" idea as Pattern 1's
+Act 3, but one step earlier. It's not a type error — it's a rejected
+`npm install`. That's why a peer floor bump gets a **major** changeset here,
+like any other breaking change, even when no component changed. Semver
+doesn't care how small the diff is.

@@ -315,8 +315,8 @@ The rules behind all four patterns:
 Releases use [Changesets](https://github.com/changesets/changesets). Every change to a published package needs a `.changeset/*.md` file (`pnpm changeset`). Don't edit versions or `CHANGELOG.md` by hand.
 
 - **Always publish with pnpm** (`pnpm publish` or `pnpm changeset publish`), never `npm publish`. Only pnpm replaces `workspace:*` with real versions. If `workspace:*` is published as-is, installs fail for every consumer.
-- A package's **first** publish must be done by hand: `cd packages/<name> && pnpm publish --no-git-checks`. GitHub Packages returns 404 for a package it doesn't know yet, and Changesets stops on that error.
-- The CI release workflow is turned off. It is saved as `.github/workflows/release.yml.txt`. See [`docs/pending.md`](docs/pending.md).
+- A package's **first** publish must be done by hand: `cd packages/<name> && pnpm publish --no-git-checks`. 
+- The CI release workflow saved as `.github/workflows/release.yml` helps in automated builds and deployment. 
 
 ---
 
@@ -329,13 +329,20 @@ Releases use [Changesets](https://github.com/changesets/changesets). Every chang
 │   ├── auth-ui/           # auth forms
 │   ├── navigation-ui/     # navigation components
 │   ├── user-profile-ui/   # profile components
-│   └── demo-app/          # Vite app that uses the libraries (private)
+│   └── demo-app/          # Vite host app that showcases the libraries and tests real consumer usage (private)
 ├── scripts/               # audit, publish-verify and legacy-consumer scripts
 ├── docs/                  # talk walkthrough, command reference, open issues
 ├── .changeset/            # pending changesets
 ├── .syncpackrc            # rules for matching peer ranges
 └── tsconfig.base.json     # shared TypeScript config
 ```
+
+`demo-app` plays the part of a host app, the kind of product app that would install these packages. It has two jobs:
+
+- **Showcase.** You can see every component running, including deprecated components next to their replacements.
+- **Test host app usage.** It imports the libraries through their built `dist/` and public `src/index.ts` exports, the same way an outside app would. If a library change breaks consumers, `pnpm typecheck` or the running app shows it here first.
+
+It is private and is never published.
 
 ---
 
@@ -393,23 +400,6 @@ tsup --watch    # rebuild on every save (the package's "dev" script)
 ```
 
 `external` lists packages that tsup must **not** bundle. Peer dependencies always go here. If they were bundled, the app would load two copies of React.
-
----
-
-## Is this a microfrontend architecture?
-
-**No.** This is a **shared component library** monorepo.
-
-| | This repo | Microfrontends |
-| --- | --- | --- |
-| What is shared | npm packages with components | Whole, separately running apps |
-| When they are combined | At **build time**. The app installs the packages and bundles them. | At **run time**. The browser loads each app from its own URL. |
-| Deployment | One app, one deploy. A library update needs the app to upgrade and redeploy. | Each microfrontend deploys on its own, without redeploying the others. |
-| Tools | pnpm, tsup, Changesets, npm registry | Module Federation, single-spa, import maps |
-
-The demo app is one single app that imports libraries. The packages here are split by **domain** (auth, navigation, profile), which looks a bit like microfrontends. But they are not deployed or loaded on their own.
-
-The two ideas work well together. In a microfrontend setup, every microfrontend can install these same packages, so they all look the same.
 
 ---
 

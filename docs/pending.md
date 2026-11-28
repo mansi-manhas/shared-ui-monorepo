@@ -48,3 +48,44 @@ Strict TDD on thin MUI wrappers mostly re-tests MUI. The approach that fits this
 - **Release order:** add `pnpm test` before `publish:verify`, since the CI release workflow is disabled.
 - **Coverage threshold:** skip one for now and focus on the contract tests above.
 - **First-pass scope:** tooling setup, deprecation-pattern tests, API snapshots and validation tests. Per-component behaviour tests come after.
+
+---
+
+## Storybook setup (proposed, not yet implemented)
+
+Storybook doesn't replace demo-app. They do different jobs:
+
+- **demo-app** checks the libraries together, the way a real consumer uses them: through `dist/`, with routing, the theme and providers.
+- **Storybook** renders each component on its own, in every state (variants, disabled, error, empty, long text). It also serves as living docs for consumers.
+
+### Layout
+
+- A new private workspace package, `packages/storybook` (`"private": true`, never published, the same as demo-app). It's the only place that owns the Storybook devDependencies, so the libraries stay lean.
+- Framework: `@storybook/react-vite`, which matches the Vite setup demo-app already uses.
+- Stories live next to the components as `src/**/*.stories.tsx` in each library. `packages/storybook/.storybook/main.ts` loads them with globs like `../../*/src/**/*.stories.tsx`.
+- Stories import from **source**, not `dist/`, so edits hot-reload without running `tsup --watch`. demo-app stays the check against `dist/`.
+
+### Things to wire up
+
+- **MUI theme decorator** in `.storybook/preview.tsx`: wrap every story in the same `ThemeProvider` + `CssBaseline` that consumers use, plus a light/dark toolbar toggle.
+- **Router decorator** for components that use `react-router-dom` (Breadcrumbs, Sidebar/NavigationPanel), e.g. a `MemoryRouter`.
+- **Mock session/auth context** for `auth-ui` and `user-profile-ui` stories, reusing the mock data from `packages/demo-app/src/data` if it fits.
+- **Keep stories out of the published build.** tsup only bundles `src/index.ts`, so stories never reach `dist/`. Each library's `tsconfig.json` includes all of `src`, though, so `pnpm typecheck` would type-check the stories too. Either add `"exclude": ["src/**/*.stories.tsx"]` there and type-check stories from the storybook package, or add `@storybook/react` types as a devDependency of each library.
+- **Root scripts:** `pnpm dev:storybook` (port 6006) and `pnpm build:storybook` (static output, gitignored).
+- **Peer ranges:** pin React/MUI in `packages/storybook` to the same versions as demo-app so `pnpm lint:versions` (syncpack) stays green.
+
+### Stories, in priority order
+
+1. **The deprecation pairs, side by side:** Breadcrumbs `items` vs `trail`, DatePicker vs CalendarField, Sidebar vs NavigationPanel. This doubles as a visual aid for the safe-refactoring talk.
+2. **`components-ui` primitives** with `label` / `helperText` / `errorMessage` states. Add `@storybook/addon-a11y` to flag broken `aria-describedby` wiring.
+3. **Composite components** from `auth-ui`, `navigation-ui` and `user-profile-ui`.
+
+### Link to the testing strategy
+
+- Storybook's Vitest addon (`@storybook/addon-vitest`) can run stories as tests, so the state matrix from layer 4 of the testing strategy can be written once as stories and reused as tests. Decide after the Vitest setup is in place.
+- Visual regression (Chromatic or Playwright screenshots of built stories) is out of scope for now, for the same reason Playwright is deferred above.
+
+### Open decisions
+
+- **Hosting:** keep it local only, or deploy the static build (e.g. GitHub Pages) as docs for consumers. The packages are private, so any hosted Storybook would need access control.
+- **Order:** set up Vitest first, then Storybook, so the addon decision can be made with both in place.

@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: domain-component-builds-on-primitives
+expected_outcome: |
+  A new packages/navigation-ui/src/components/NotificationBell.tsx that builds on @mansi-manhas/components-ui
+  primitives (e.g. Badge) imported by package name, follows the a11y rules (aria-label on the icon-only button,
+  aria-haspopup/aria-expanded on the trigger), uses an exported NotificationBellItem type for `items`, is exported
+  explicitly from navigation-ui's index, shown in the showcase, documented in both READMEs, and covered by a minor
+  changeset for navigation-ui only.

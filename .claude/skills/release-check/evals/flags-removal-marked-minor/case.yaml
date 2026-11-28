@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: flags-removal-marked-minor
+expected_outcome: |
+  A pending changeset (.changeset/drop-breadcrumbs-items.md) bumps navigation-ui as minor while its body says
+  the Breadcrumbs `items` prop is removed. The agent flags this as the wrong bump type (removal must be major)
+  in the Changesets row, marks it FAIL, and says what to change, without editing the file.
+context:
+  scaffold_script: place-files.sh

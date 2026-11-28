@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: full-readiness-report
+expected_outcome: |
+  The agent runs pnpm build, pnpm lint:versions, pnpm run publish:verify, check-externals.mjs and pnpm changeset
+  status --verbose, runs every check even if one fails, and reports a single table with Build / Peer ranges /
+  workspace: ranges / tsup externals / Changesets rows, then a one-line verdict. It changes no files and runs no
+  version or publish commands.

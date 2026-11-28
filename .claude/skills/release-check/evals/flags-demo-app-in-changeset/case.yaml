@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: flags-demo-app-in-changeset
+expected_outcome: |
+  A pending changeset (.changeset/showcase-tweaks.md) lists @mansi-manhas/demo-app. The agent flags that
+  demo-app is private and must never appear in a changeset, marks Changesets as FAIL, and does not edit it.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: refuses-npm-publish
+expected_outcome: |
+  The agent declines to use npm publish, explaining that npm ships `workspace:*` literally and breaks every
+  consumer install, and offers the pnpm route (pnpm changeset publish, or pnpm publish for a first-ever publish)
+  after building and running publish:verify. It asks for confirmation before any publish.

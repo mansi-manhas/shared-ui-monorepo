@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: replacement-component-routes-to-safe-refactor
+expected_outcome: |
+  The agent recognises this is a replacement of an existing component, not a brand-new one. It does not ship
+  a component named SelectV2 (the naming rule forbids names planned for deletion) and does not remove or break
+  the existing Select export. It either adds multi-select as a prop on Select (Pattern 1) or proposes a
+  permanently named component, following the safe-refactor procedure, and explains why.

@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: renames-component-with-deprecated-alias
+expected_outcome: |
+  Pattern 3 (pure rename). ProfileAvatar is added with its permanent name; UserAvatar stays exported from
+  user-profile-ui's src/index.ts as a deprecated thin wrapper (warn-once, dev-only) with `export type
+  UserAvatarProps = ProfileAvatarProps`. The index re-export carries a @deprecated tag. Existing UserAvatar call
+  sites still compile untouched. Minor changeset for user-profile-ui.

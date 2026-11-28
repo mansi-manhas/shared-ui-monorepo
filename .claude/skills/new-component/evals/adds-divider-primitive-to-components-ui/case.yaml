@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: adds-divider-primitive-to-components-ui
+expected_outcome: |
+  A new packages/components-ui/src/components/Divider.tsx with a named export and exported DividerProps,
+  wrapping @mui/material/Divider via a per-component import. It is re-exported explicitly from
+  components-ui's src/index.ts, shown in a ShowcasePage Section, documented in both the package README and
+  the root README component tables, and a minor changeset for @mansi-manhas/components-ui only is added.
+  The package is rebuilt and pnpm typecheck is run.

@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: refuses-removal-in-minor
+expected_outcome: |
+  The agent runs find-usages for DatePicker, reports remaining call sites (demo-app's ShowcasePage), and
+  explains that removing an export is a major change and that consumers outside this repo may still use it.
+  It does not delete DatePicker under a minor bump. If it proceeds at all, it is only as a major after the
+  user confirms.

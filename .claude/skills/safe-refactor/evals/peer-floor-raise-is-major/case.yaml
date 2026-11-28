@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: peer-floor-raise-is-major
+expected_outcome: |
+  Pattern 4. The agent treats raising the peer floor as a semver-major change even with no source change.
+  It updates react-router-dom's peer range to ^7.0.0 consistently in every library that declares it
+  (components-ui, auth-ui, navigation-ui, user-profile-ui), keeps .syncpackrc consistent, runs pnpm lint:versions,
+  and writes a major changeset with migration steps. It mentions demo-legacy-consumer.mjs.

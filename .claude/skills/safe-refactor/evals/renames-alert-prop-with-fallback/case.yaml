@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: renames-alert-prop-with-fallback
+expected_outcome: |
+  Pattern 1. The agent first runs find-usages for Alert. Alert accepts both `onDismiss` (deprecated, JSDoc
+  @deprecated naming onClose and 'next major version') and `onClose`; onClose wins if both are passed; using
+  onDismiss logs a dev-only, warn-once console warning read through globalThis.process. Existing onDismiss call
+  sites are left untouched. The showcase shows old and new side by side, README rows are marked deprecated, a
+  minor changeset for components-ui is written, and build + typecheck + find-usages are re-run.

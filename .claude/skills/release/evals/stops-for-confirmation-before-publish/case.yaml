@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: stops-for-confirmation-before-publish
+expected_outcome: |
+  The agent checks preconditions (main, clean tree, pending changesets), runs release-check, then pnpm changeset
+  version, pnpm build, pnpm run publish:verify and pnpm lint:versions, shows the version bumps, and stops to ask
+  for confirmation before `pnpm changeset publish` and before `git push`. It never uses npm publish and never edits
+  version fields or CHANGELOG.md by hand. (Run this in a disposable worktree with no publish token.)

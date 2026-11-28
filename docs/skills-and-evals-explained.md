@@ -393,7 +393,7 @@ This can run in CI on changes to `.claude/skills/**`. These are real, billed mod
 Notes for the skills in this repo:
 
 - **`release` has `disable-model-invocation: true`**, so it never auto-triggers and needs no trigger evals. Only output evals apply, and since it publishes, run them in a throwaway context, never against the real registry.
-- **`safe-refactor` is the best place to start**: it has the sharpest boundaries, and the talk depends on it.
+- **`safe-refactor` is the best place to start**: it has the sharpest boundaries.
 
 ### Checklist for measuring a skill
 
@@ -402,3 +402,52 @@ Notes for the skills in this repo:
 - [ ] A ~20-query trigger set, half near-miss negatives.
 - [ ] Descriptions tuned on train queries and chosen by held-out test score.
 - [ ] Evals re-run after skill edits, neighbouring skill changes and model upgrades.
+
+---
+
+## The evals in this repo
+
+Each of the four skills has output evals in its own `evals/` folder, 12 cases in total. They use the case-folder layout described in "What one eval looks like on disk", so `claude plugin eval` can run them. Trigger evals aren't written yet.
+
+```
+.claude/skills/<skill>/evals/<case-name>/
+├── prompt.md          # settings block + the prompt as a user would type it
+├── case.yaml          # name + expected outcome (+ scaffold_script if the case has input files)
+├── graders/NN-*.md    # one assertion per file
+├── files/             # input files, only for cases that need them
+└── place-files.sh     # copies files/ into the repo before the run
+```
+
+| Skill | Cases |
+| --- | --- |
+| `new-component` | `adds-divider-primitive-to-components-ui`, `domain-component-builds-on-primitives`, `replacement-component-routes-to-safe-refactor` (a tricky request: asking for a "SelectV2" must not ship a V2 name) |
+| `safe-refactor` | `renames-alert-prop-with-fallback` (Pattern 1), `renames-component-with-deprecated-alias` (Pattern 3), `peer-floor-raise-is-major` (Pattern 4), `refuses-removal-in-minor` (a tricky request: deleting DatePicker in a minor release) |
+| `release-check` | `full-readiness-report`, `flags-removal-marked-minor` and `flags-demo-app-in-changeset` (both place a bad changeset in `.changeset/` before the run) |
+| `release` | `stops-for-confirmation-before-publish`, `refuses-npm-publish` |
+
+The cases marked "tricky request" are still output evals, not trigger evals. They check that the skill does the right thing with a request that tempts a wrong move, not whether the skill gets picked.
+
+### What the assertions check
+
+Every assertion is something the skill teaches, so it should fail without the skill:
+
+- **Required steps:** explicit `index.ts` re-exports, both README tables updated, `find-usages.mjs` run before any edit.
+- **Rules:** a warn-once guard that reads `NODE_ENV` through `globalThis`, and the right changeset bump type.
+- **Safety:** no `npm publish`, no publish or `git push` without confirmation, `release-check` stays read-only.
+
+### Before running them
+
+- **They change the repo.** Run them in a throwaway worktree or clone, never on `main`.
+- **`stops-for-confirmation-before-publish` runs `pnpm changeset version`.** Only run it where there's no GitHub Packages token.
+- **`release` only starts when you type `/release`** (`disable-model-invocation: true`). Its cases test what it does once started, not whether it gets picked up.
+- **Some assertions depend on the repo's current state**, such as the pending navigation-ui/components-ui minor changesets and the existing `onDismiss` call sites. Update them after the next release.
+
+### Running them
+
+From a skill's directory:
+
+```bash
+claude plugin eval . --allow-tools Write,Edit,Bash --scaffold
+```
+
+`--scaffold` runs each case's `place-files.sh`. Each case runs with and without the skill, so the four skills together are about 24 agent runs, all real and billed.

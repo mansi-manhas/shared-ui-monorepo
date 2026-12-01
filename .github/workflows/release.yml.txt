@@ -125,10 +125,16 @@ jobs:
             echo "No version changes to commit"
           fi
 
+      # Push before publishing: if main rejects the push (e.g. branch
+      # protection), the job stops here and nothing gets published.
+      - name: Push version commit
+        run: git push
+
       - name: Publish
         run: pnpm changeset publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Push commit and tags
-        run: git push --follow-tags
+      # `changeset publish` creates one git tag per published package.
+      - name: Push tags
+        run: git push --tags

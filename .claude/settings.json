@@ -2,7 +2,13 @@
   "permissions": {
     "deny": [
       "Bash(npm publish:*)",
-      "Bash(npx npm publish:*)"
+      "Bash(npx npm publish:*)",
+      "Bash(pnpm publish:*)",
+      "Bash(pnpm -r publish:*)",
+      "Bash(pnpm changeset publish:*)",
+      "Bash(pnpm exec changeset publish:*)",
+      "Bash(npx changeset publish:*)",
+      "Bash(git push:*)"
     ]
   }
 }

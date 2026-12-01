@@ -5,7 +5,7 @@ description: Rename, replace, deprecate (mark @deprecated with a dev-only warnin
 
 # Safe refactor
 
-The rationale and the four patterns are in `docs/demo-safe-refactoring.md`. Read the section for the pattern you pick before you start.
+The rationale and the four patterns are in `references/patterns.md`. Read the section for the pattern you pick before you start.
 
 ## 1. Find every consumer first
 

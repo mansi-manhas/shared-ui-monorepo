@@ -1,0 +1,218 @@
+name: Skill evals
+
+# Runs the output evals in .claude/skills/<skill>/evals/ with `claude plugin eval`.
+#
+# - On a pull request: for the skills whose own files changed, plus the skills that
+#   depend on a changed CLAUDE.md or .claude/rules/ file (see the dependency map in
+#   the "pick" step).
+#   Runs per case per arm: 3 for a skill whose SKILL.md body (front matter
+#   excluded) or references/ files changed, 1 otherwise.
+# - Manually ("Run workflow" in the Actions tab): pick one skill or all of them, and
+#   the number of runs.
+#
+# These are real model runs: each case runs with and without the skill,
+# `runs` times per arm, plus one LLM grader call per grader. What they cost depends
+# on the credential:
+#   - ANTHROPIC_API_KEY: billed per token to the API account. --max-cost-usd caps it.
+#   - CLAUDE_CODE_OAUTH_TOKEN (Claude subscription, from `claude setup-token`): no
+#     per-run bill, but the runs use up the plan's usage limits, shared with your
+#     normal Claude use.
+#
+# Safety: the release skill's evals run `/release` for real. `pnpm changeset version`
+# is harmless here because the runner is thrown away afterwards, but a regressed skill
+# could also try `pnpm changeset publish` or `git push`. This workflow gives the job
+# a read-only token, keeps no git credentials after checkout and sets up no registry
+# auth, so both of those fail instead of publishing.
+#
+# Don't replace these permissions with deny rules in .claude/settings.json. Deny rules
+# match command shapes, not intent: a wrapped command such as
+# `bash -c "pnpm changeset publish"` or `sh -c "git push"` could slip past them. That's
+# unlikely, but possible. Taking away the credentials makes a publish or push fail
+# whatever command the agent types.
+
+on:
+  pull_request:
+    paths:
+      - ".claude/skills/**"
+      - ".claude/rules/**"
+      - "CLAUDE.md"
+      - "packages/*/CLAUDE.md"
+  workflow_dispatch:
+    inputs:
+      skill:
+        description: "Skill to evaluate"
+        required: true
+        type: choice
+        options:
+          - all
+          - new-component
+          - release-check
+          - safe-refactor
+          - release
+        default: all
+      runs:
+        description: "Runs per case per arm"
+        required: false
+        type: string
+        default: "1"
+
+# GitHub gives every job a GITHUB_TOKEN automatically. Listing any permission here
+# sets every unlisted one to none, so this token can read the repo but cannot push
+# (contents is read-only) or publish to GitHub Packages (packages is none).
+# Never add `contents: write` or `packages: write` here: the release skill's evals
+# rely on the agent being unable to publish or push.
+permissions:
+  contents: read
+
+concurrency:
+  group: skill-evals-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pick-skills:
+    runs-on: ubuntu-latest
+    outputs:
+      # JSON array of {skill, runs}
+      skills: ${{ steps.pick.outputs.skills }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          # Don't save GITHUB_TOKEN into .git/config (checkout does by default).
+          persist-credentials: false
+
+      - id: pick
+        name: Work out which skills to evaluate
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_SKILL: ${{ inputs.skill }}
+          INPUT_RUNS: ${{ inputs.runs }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Only skills that have an evals/ folder
+          all=$(find .claude/skills -mindepth 2 -maxdepth 2 -type d -name evals | cut -d/ -f3 | sort)
+
+          picked=""
+          add() { for s in "$@"; do picked+="$s"$'\n'; done; }
+
+          # Prints a SKILL.md without its front matter (name/description), so a
+          # description-only change doesn't count as a body change.
+          strip_front_matter() { awk 'NR==1 && /^---$/ {fm=1; next} fm && /^---$/ {fm=0; next} !fm'; }
+
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            if [ "$INPUT_SKILL" = "all" ]; then add $all; else add "$INPUT_SKILL"; fi
+          else
+            # Dependency map: which skills rely on which shared instruction files.
+            # Update it when a skill starts or stops relying on one of these.
+            while read -r f; do
+              case "$f" in
+                .claude/skills/*/*)              add "$(echo "$f" | cut -d/ -f3)" ;;
+                CLAUDE.md)                       add $all ;;
+                .claude/rules/changesets.md)     add $all ;;
+                .claude/rules/packaging.md)      add $all ;;
+                .claude/rules/components.md)     add new-component safe-refactor ;;
+                .claude/rules/*)                 add $all ;;  # new rule file: run everything until mapped
+                packages/*/CLAUDE.md)            add new-component safe-refactor ;;
+              esac
+            done <<< "$(git diff --name-only "$BASE_SHA"...HEAD)"
+          fi
+
+          picked=$(comm -12 <(echo "$all") <(printf '%s' "$picked" | sort -u))
+
+          json=$(
+            # Pick the number of runs per case per arm for each selected skill.
+            for s in $picked; do
+              if [ "$EVENT" = "workflow_dispatch" ]; then
+                # Manual run: use the "runs" input from the Actions tab, or 1 if left empty.
+                runs="${INPUT_RUNS:-1}"
+              else
+                # Pull request: 1 run by default. That's enough for changes that rarely
+                # shift behaviour: the description, eval cases, graders, scripts, or a
+                # shared CLAUDE.md / .claude/rules/ file.
+                runs=1
+                f=".claude/skills/$s/SKILL.md"
+                # 3 runs if the SKILL.md body (the instructions) changed. A single run can
+                # pass or fail by chance, so a real behaviour change gets more samples.
+                #   - left side:  the base branch's SKILL.md, front matter removed
+                #   - right side: this PR's SKILL.md, front matter removed
+                # Removing the front matter means a description-only edit doesn't count.
+                # A new skill has no base version (git show prints nothing), so it gets 3.
+                # The -f check skips a skill whose SKILL.md was deleted in this PR.
+                if [ -f "$f" ] && [ "$(git show "$BASE_SHA:$f" 2>/dev/null | strip_front_matter)" != "$(strip_front_matter < "$f")" ]; then
+                  runs=3
+                fi
+                # 3 runs if a file under references/ changed. The SKILL.md body tells the
+                # agent to read these, so they are part of the instructions too.
+                if ! git diff --quiet "$BASE_SHA"...HEAD -- ".claude/skills/$s/references/"; then
+                  runs=3
+                fi
+              fi
+              jq -nc --arg skill "$s" --arg runs "$runs" '{skill: $skill, runs: $runs}'
+            done | jq -sc .
+          )
+          echo "Skills to evaluate: $json"
+          echo "skills=$json" >> "$GITHUB_OUTPUT"
+
+  evals:
+    needs: pick-skills
+    if: needs.pick-skills.outputs.skills != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.pick-skills.outputs.skills) }}
+    name: evals (${{ matrix.skill }}, runs=${{ matrix.runs }})
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Checkout normally saves GITHUB_TOKEN into .git/config so later `git push`
+          # commands work. Turning that off leaves the agents with no git credentials
+          # at all, so a `git push` from a regressed release skill fails.
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4
+
+      # No `registry-url` and no NODE_AUTH_TOKEN, on purpose: without them setup-node
+      # writes no .npmrc login for npm.pkg.github.com, so `pnpm changeset publish`
+      # fails with an auth error instead of publishing. (release.yml sets both because
+      # it really does publish. Don't copy them here.)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Consumers read dist/, so the libraries must be built before agents typecheck.
+      - name: Build libraries
+        run: pnpm build
+
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Run evals
+        working-directory: .claude/skills/${{ matrix.skill }}
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          RUNS: ${{ matrix.runs }}
+        run: |
+          claude plugin eval . \
+            --trust-plugin \
+            --scaffold \
+            --allow-tools Write Edit Bash \
+            --runs "$RUNS" \
+            --threshold 0.8 \
+            --max-cost-usd 10 \
+            --no-publish \
+            --output-dir "$GITHUB_WORKSPACE/eval-results/${{ matrix.skill }}" \
+            --report "$GITHUB_WORKSPACE/eval-results/${{ matrix.skill }}/report.html"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-results-${{ matrix.skill }}
+          path: eval-results/${{ matrix.skill }}
+          if-no-files-found: ignore

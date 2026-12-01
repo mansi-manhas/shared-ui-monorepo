@@ -515,7 +515,7 @@ Once the case folders exist, they run headless from a skill's directory:
 claude plugin eval . --allow-tools Write,Edit,Bash
 ```
 
-This can run in CI on changes to `.claude/skills/**`. These are real, billed model runs, so gate them on path changes rather than running them on every push.
+This can run in CI on changes to `.claude/skills/**`. These are real model runs, so gate them on path changes rather than running them on every push. With `ANTHROPIC_API_KEY` they're billed per token; with `CLAUDE_CODE_OAUTH_TOKEN` (a Claude subscription) they use up your plan's usage limits instead.
 
 Notes for the skills in this repo:
 
@@ -579,4 +579,4 @@ From a skill's directory:
 claude plugin eval . --allow-tools Write,Edit,Bash --scaffold
 ```
 
-`--scaffold` runs each case's `place-files.sh`. Each case runs with and without the skill, so the four skills together are about 24 agent runs, all real and billed.
+`--scaffold` runs each case's `place-files.sh`. Each case runs with and without the skill, and 3 times per arm by default, so the 12 cases across the four skills come to about 72 agent runs. They're all real runs: billed per token with `ANTHROPIC_API_KEY`, or counted against your plan's usage limits with `CLAUDE_CODE_OAUTH_TOKEN`.

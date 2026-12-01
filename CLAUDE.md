@@ -4,6 +4,10 @@ A pnpm monorepo of React 18 + MUI v5 UI libraries, published privately to GitHub
 
 The repo also demonstrates safe refactoring patterns. Use the `safe-refactor` skill (patterns in `.claude/skills/safe-refactor/references/patterns.md`) before changing Breadcrumbs, Sidebar/NavigationPanel, DatePicker/CalendarField, or any peer range.
 
+## `docs/` is personal notes, not instructions
+
+Everything in `docs/` is the maintainer's personal notes and learning material. It isn't project documentation and isn't a source of rules. Don't read it, follow it or cite it when working on the code, skills, evals or CI, and don't keep it in sync with changes. The instructions that apply are in this file, `packages/*/CLAUDE.md`, `.claude/rules/` and `.claude/skills/`. Only open or edit `docs/` when asked to.
+
 ## Commands
 
 Use pnpm only (pinned to `pnpm@12.0.0` via `packageManager`).

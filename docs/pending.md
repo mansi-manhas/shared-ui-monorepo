@@ -129,3 +129,40 @@ flowchart LR
 ## Enhancements for eval runs
 
 - Fix the network access: let the sandbox reach registry.npmjs.org (via /sandbox), or pre-warm the pnpm store, so installs stop failing.
+- Move the `.env` file out of the project folder to a location in the home directory that Claude can't access (outside the sandbox's readable paths), so secrets aren't exposed to the session.
+
+---
+
+## Stop Claude from spawning subagents automatically (to explore)
+
+Goal: avoid the extra token usage from subagent cold starts. A subagent's file reads don't land in the main context, because only its final report comes back. The cost is total token usage and quota, since it re-reads things the main session has already seen.
+
+Second reason, correctness: a subagent (other than `fork`) gets only its own system prompt, the memory files (`CLAUDE.md`, `.claude/rules/`) and the prompt the parent writes. It doesn't see:
+
+- **The conversation:** user corrections, decisions reached, files already read. Anything the parent's prompt leaves out is lost.
+- **Skills already loaded in the main session:** if the main session ran `safe-refactor` or `/release` and then delegates the edit, the subagent doesn't have those instructions. It only gets them if it calls the Skill tool itself, if its agent definition preloads them via `skills:` frontmatter, or if the parent pastes them into the prompt.
+
+So delegated work in this repo can skip the safe-refactor and release procedures even though CLAUDE.md is loaded. (To verify: built-in Explore/Plan agents may skip CLAUDE.md entirely to save tokens.)
+
+Options, from lightest to strictest:
+
+1. **CLAUDE.md instruction (soft).** Add to `~/.claude/CLAUDE.md` (all projects) or the repo `CLAUDE.md`:
+   ```markdown
+   Don't spawn subagents (Agent tool) unless I explicitly ask. Do searches and multi-step work inline.
+   ```
+   This is guidance only, not enforcement.
+2. **Permission deny rule (hard block, recommended).** In `.claude/settings.json` (this project) or `~/.claude/settings.json` (everywhere):
+   ```json
+   {
+     "permissions": {
+       "deny": ["Agent"]
+     }
+   }
+   ```
+   To block only some types, scope the rule, e.g. `"Agent(Explore)"` or `"Agent(general-purpose)"`.
+3. **PreToolUse hook (hard block with a message).** A hook with matcher `Agent` that exits with code 2 and prints e.g. "Do this inline." It blocks the same way as option 2, but Claude sees the reason and adjusts.
+
+Side effects of a full `Agent` deny:
+
+- Skills that fan out to subagents won't work: `/code-review` at max level and `deep-research`. `/code-review ultra` runs in the cloud, so it may still work.
+- The `web-fetch` agent gets blocked too. In some sessions that's Claude's only way to read a web page. To keep it, deny only specific types (`Agent(Explore)`, `Agent(general-purpose)`, `Agent(Plan)`) instead of all of `Agent`.

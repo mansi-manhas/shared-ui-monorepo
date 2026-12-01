@@ -73,7 +73,7 @@ How Claude learns your repo. Most of the quality you get comes from here.
   - bundled scripts
 - [x] **Measure your skills.**
   - Use the `skill-creator` skill to write evals and tune trigger descriptions.
-  - Use `/skill-doctor` to diagnose skills that don't fire.
+  - Use `/skill-doctor` to see which loaded skills go unused and what they cost in context, then use trigger evals to find out why.
 
 ## 3. Subagents (delegation and parallel work)
 
@@ -310,7 +310,7 @@ flowchart BT
   - every file path mentioned in CLAUDE.md, rules, and skills actually exists, so stale references get caught after refactors
   - `.claude/rules/*` path globs match at least one file
   - `.claude/settings.json` and `.mcp.json` match their schema
-- [ ] Run `/skill-doctor` on each skill. It reports structure and triggering problems.
+- [ ] Run `/skill-doctor` to find skills that never fire in real use, and run their trigger evals (see `docs/deep-dive-into-evals.md`, "Running trigger evals").
 - [ ] Add the lint to the PostToolUse hook for edits under `.claude/**` and to CI.
 
 ### 18.3 Unit tests for the deterministic parts

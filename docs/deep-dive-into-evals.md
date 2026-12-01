@@ -34,6 +34,8 @@ Each case is a folder:
 
 Commit these files. They're the test suite for the skill and should be versioned alongside its `SKILL.md`. Commit `8ad33cf` ("eval outputs for all skills") contains only these definitions, not results.
 
+Each skill that can trigger on its own also has a `trigger-evals.json` in the same `evals/` folder: a list of `{"query", "should_trigger"}` entries. Commit it too. See [Running trigger evals](#running-trigger-evals).
+
 **Don't commit run output**, such as `evals/results/`, transcripts or benchmark JSON. It changes on every run and depends on the model.
 
 ### Worktrees
@@ -321,6 +323,198 @@ Stop when all of these hold:
 Also stop when two iterations in a row don't move these numbers. Then either the skill has reached what instructions can achieve, or the remaining failures are eval problems. If the delta stays around 0 after the evals discriminate properly, the honest conclusion is that the model doesn't need this skill. Consider deleting it or folding the one useful rule into CLAUDE.md.
 
 When you stop, commit the `SKILL.md` and eval changes together. From then on, CI runs the same cases with `--threshold 0.8` on every pull request that touches the skill (see [Automatically in CI](#3-automatically-in-ci)).
+
+## Running trigger evals
+
+Everything above is about **output evals**: does the skill do the job well once it's loaded? **Trigger evals** ask an earlier question: does Claude load the skill at all, and does it stay out of requests that belong somewhere else? Only the `description` in the frontmatter controls this. How the sets were designed is covered in [skills-and-evals-explained.md](skills-and-evals-explained.md#trigger-evals).
+
+| Skill | Trigger set | Should trigger / should not |
+|---|---|---|
+| `safe-refactor` | `.claude/skills/safe-refactor/evals/trigger-evals.json` | 11 / 11 |
+| `new-component` | `.claude/skills/new-component/evals/trigger-evals.json` | 10 / 10 |
+| `release-check` | `.claude/skills/release-check/evals/trigger-evals.json` | 11 / 9 |
+
+`release` has no set. It has `disable-model-invocation: true`, so it never triggers on its own.
+
+### How it differs from output evals
+
+| | Output evals | Trigger evals |
+|---|---|---|
+| Files | Case folders (`prompt.md`, `case.yaml`, `graders/`) | One `trigger-evals.json` per skill |
+| Runner | `claude plugin eval` | skill-creator's `scripts/run_eval.py` (score) and `scripts/run_loop.py` (score + tune) |
+| One run is | A full agent session, with and without the skill | One `claude -p "<query>"`, stopped at Claude's first tool call |
+| Graded by | LLM judges, one per assertion | Did the first tool call load the skill? Yes or no |
+| Result | Pass rate per case, delta against the baseline | Trigger rate per query, passed/total |
+| What you fix | The `SKILL.md` body, or the case | The `description` |
+| Changes the repo? | Yes (code, changesets) | Only a temporary file in `.claude/commands/`, removed after each query |
+| Cost per skill | ~24 agent runs + grader calls | ~60 short `claude -p` runs (20 queries × 3), at most 30 s each |
+
+`claude plugin eval` only reads case folders, so it skips `trigger-evals.json`. The CI workflow runs output evals only, so trigger evals are always run locally.
+
+### What happens for one query
+
+1. `run_eval.py` writes `.claude/commands/<skill>-skill-<random id>.md`, containing only the description under test.
+2. It runs `claude -p "<query>"` in the project. Every other installed skill is present too, so neighbouring descriptions compete as they would in real use.
+3. It watches the output stream for Claude's **first tool call**. A `Skill` or `Read` call naming the temporary command counts as **triggered**. Anything else counts as **not triggered**: a plain answer, a `Grep` to look around first, or a different skill.
+4. It stops the process and deletes the temporary file.
+
+Each query runs 3 times. A should-trigger query passes if it triggered in at least half its runs; a should-not-trigger query passes if it triggered in fewer than half (`--trigger-threshold 0.5`).
+
+### Before you run anything
+
+- **Remove the real skill, in a throwaway worktree.** The real skill in `.claude/skills/<skill>/` has the same description as the temporary copy. If Claude picks the real one, the script records a miss, and positives look worse than they are. Remove the skill under test in a worktree, never in your main checkout. The other skills stay, because they're the competition.
+- **Run from inside the repo.** `run_eval.py` takes the nearest folder above the current directory that contains `.claude/` as the project root. From skill-creator's own folder (under `~/.claude/skills/...`), that's your home directory, so `claude -p` would run without this repo's skills and CLAUDE.md. Put skill-creator on `PYTHONPATH` instead of `cd`-ing into it.
+- **Run it from your own terminal**, not inside a sandboxed Claude session. Each query starts a separate `claude` process, which needs network access and writes to `~/.claude`. `git worktree add` also fails in the sandbox (see [Worktrees](#worktrees)).
+- **Use the model you actually use** (`--model`). Triggering changes between models.
+- **It uses real runs.** They're billed per token with `ANTHROPIC_API_KEY`, or counted against your plan's usage limits on a subscription.
+- **Use Python 3.10 or newer.** `run_eval.py` uses `str | None` type hints, so the Python 3.9 that ships with macOS (`/usr/bin/python3`) stops with `TypeError: unsupported operand type(s) for |`. Homebrew's `python3.13` works.
+- **Check you have usage left.** If you hit your plan's usage limit, every `claude -p` returns an error instead of a tool call, and `run_eval.py` scores every query as *not triggered*. Nothing tells you this happened: positives fail, negatives pass, and the summary looks like a bad description.
+
+### Set up once
+
+```bash
+SC=<path to the skill-creator skill folder>     # the folder that contains scripts/run_eval.py
+PY=/opt/homebrew/bin/python3.13                 # any Python 3.10+; macOS's /usr/bin/python3 is 3.9
+REPO=~/Documents/shared-ui-monorepo
+OUT=$TMPDIR/trigger-results                     # run output: keep it out of the repo
+SKILL=safe-refactor                             # or new-component, release-check
+
+mkdir -p $OUT
+git -C $REPO worktree add ../trigger-evals-wt HEAD --detach
+cd $REPO/../trigger-evals-wt
+rm -rf .claude/skills/$SKILL                    # only in the worktree
+```
+
+The worktree is a checkout of `HEAD`, so uncommitted edits to a `SKILL.md` aren't in it. That doesn't matter for the skill under test, because the commands below read its description from `$REPO`. It does matter for a neighbour you've edited but not committed: copy that skill's folder into the worktree first.
+
+### 1. Smoke test: one query, by hand
+
+Before spending 60 runs, check that the setup works and see what Claude does with one query. From the worktree:
+
+```bash
+claude -p "Breadcrumbs still has both \`items\` and \`trail\`. Let's finally get rid of \`items\`" \
+  --max-turns 1 --output-format stream-json --verbose \
+  | jq -c 'select(.type=="assistant") | .message.content[] | select(.type=="tool_use") | {name, input}' \
+  | head -1
+```
+
+Here the real skill under test is removed, so this shows which *other* skill or tool Claude reaches for. To see whether the real description wins, run the same command in a second worktree that still has the skill, never on `main`, because the agent may start editing.
+
+You can also score a small subset quickly, with one run per query:
+
+```bash
+jq '.[0:4]' $REPO/.claude/skills/$SKILL/evals/trigger-evals.json > $OUT/smoke.json
+
+PYTHONPATH=$SC $PY -m scripts.run_eval \
+  --eval-set $OUT/smoke.json \
+  --skill-path $REPO/.claude/skills/$SKILL \
+  --model claude-opus-5-5 --runs-per-query 1 --verbose > $OUT/smoke-result.json
+```
+
+If every query comes back `trigger_rate: 0`, including obvious positives, suspect the setup before the description. The usual causes are running from the wrong folder (project root resolved to `~`), leaving the real skill in place, or a usage limit. To check for a usage limit, run the one-query command above with `| jq 'select(.type=="result") | .result'` instead of the tool-call filter. A message like `You've hit your 5-hour limit` means none of the runs got as far as a tool call. (`is_error: true` with a `null` result is normal there; it only means `--max-turns 1` stopped the run.)
+
+### 2. Score the current description
+
+```bash
+PYTHONPATH=$SC $PY -m scripts.run_eval \
+  --eval-set   $REPO/.claude/skills/$SKILL/evals/trigger-evals.json \
+  --skill-path $REPO/.claude/skills/$SKILL \
+  --model claude-opus-5-5 \
+  --runs-per-query 3 --verbose > $OUT/$SKILL-score.json
+```
+
+`--verbose` prints progress and a final `Results: N/M passed` line to stderr. The JSON on stdout looks like this:
+
+```json
+{
+  "skill_name": "safe-refactor",
+  "description": "Rename, replace, deprecate ...",
+  "results": [
+    {"query": "Breadcrumbs still has both ...", "should_trigger": true,
+     "trigger_rate": 0.67, "triggers": 2, "runs": 3, "pass": true}
+  ],
+  "summary": {"total": 22, "passed": 20, "failed": 2}
+}
+```
+
+To list only the failures:
+
+```bash
+jq -r '.results[] | select(.pass | not) | "\(.should_trigger)\t\(.trigger_rate)\t\(.query)"' $OUT/$SKILL-score.json
+```
+
+### 3. Read the result
+
+| What fails | Meaning | Where to look |
+|---|---|---|
+| Positives with `trigger_rate` 0 | The description doesn't cover how people phrase this | Words users type that aren't in the description. Is the query too trivial for any skill? (see below) |
+| Positives at 0.33–0.67 | Borderline: Claude sometimes looks around first or picks a neighbour | Overlap with a neighbour's description. Run the smoke test to see what Claude picks instead |
+| Negatives that trigger | The description is too greedy | A missing "Not for …" boundary, or wording shared with the neighbour that should win |
+| One query flips between runs | Normal for borderline wording | Raise `--runs-per-query` to 5 before acting on it |
+
+Before changing the description, check the query too:
+
+- **Too simple to need a skill.** Claude skips skills for trivial one-step requests whatever the description says. Make the query more realistic rather than making the description pushier.
+- **Wrong label.** If you read the query again and either answer seems fair, take it out of the scored set, as was done for "publish components-ui now".
+
+A score is a sample, not a law. 20/22 with 3 runs per query and 18/22 a week later can be the same description. Compare scores from the same model and the same `--runs-per-query`.
+
+### 4. Tune the description (optional)
+
+If the score is poor, let `run_loop.py` propose better descriptions:
+
+```bash
+PYTHONPATH=$SC $PY -m scripts.run_loop \
+  --eval-set   $REPO/.claude/skills/$SKILL/evals/trigger-evals.json \
+  --skill-path $REPO/.claude/skills/$SKILL \
+  --model claude-opus-5-5 \
+  --max-iterations 5 --results-dir $OUT/loop --verbose
+```
+
+It holds out 40% of the queries (`--holdout 0.4`), scores the current description, asks Claude for a better one based on the training failures, and repeats up to 5 times. Each run writes `results.json`, `report.html` and logs to a timestamped folder under `$OUT/loop/`. It prints a `best_description` chosen by **held-out** score, not training score.
+
+It never edits `SKILL.md`. To adopt the result:
+
+1. Paste `best_description` into `.claude/skills/<skill>/SKILL.md` in your main checkout, and read it as a human: does it still say when *not* to use the skill?
+2. Re-run step 2 for this skill, to confirm the score on the full set.
+3. Re-run step 2 for the **neighbouring** skills (`safe-refactor` ↔ `new-component` ↔ `release-check`). A better description for one skill can take prompts away from another.
+4. Commit the description change. CI then runs this skill's output evals, because a `SKILL.md` changed.
+
+### 5. Clean up
+
+```bash
+cd $REPO
+git worktree remove --force ../trigger-evals-wt
+```
+
+Results in `$TMPDIR` disappear on their own. Copy the `report.html` out if you want to keep it.
+
+### Trigger evals vs /skill-doctor
+
+They answer different questions and are used together:
+
+| | Trigger evals | `/skill-doctor` |
+|---|---|---|
+| Question | "For *these* queries, does Claude load the skill when it should, and not when it shouldn't?" | "Which of my loaded skills go unused, and what do they cost in context?" |
+| Input | A labelled set you write (`trigger-evals.json`) | Your real session usage. Nothing to write |
+| How | Fresh `claude -p` runs, 3 per query | A report in Claude Code (newer versions show it in the Stats tab of the `/plugin` menu) |
+| Finds | False fires (too-greedy descriptions) and misses on specific phrasings, with a trigger rate per query | Skills that never or rarely fire in practice, and their context cost |
+| Doesn't | Tell you how people actually phrase requests | Test queries, find false fires, or explain *why* a skill missed |
+| Cost | Real model runs | None |
+
+How they fit together: `/skill-doctor` shows that, for example, `release-check` never fires in your real work. Add the requests you actually typed to its `trigger-evals.json` as positives, score them (step 2), and fix the description. If a skill stays unused and its trigger score is fine, it may simply not be needed. That's the same conclusion as a skill that never beats its baseline in the output evals.
+
+### Testing a change to a trigger set
+
+When you add, remove or relabel queries in a `trigger-evals.json`:
+
+- **Check it parses and is balanced:**
+  ```bash
+  jq '{pos: map(select(.should_trigger)) | length, neg: map(select(.should_trigger | not)) | length}' \
+    .claude/skills/<skill>/evals/trigger-evals.json
+  ```
+- **Run the smoke test on the new queries** (`jq` them into a small file as in step 1). A new positive that never triggers is either a description gap, which is what you want to find, or a query that's too trivial.
+- **Re-score the full set** (step 2) so you have a new baseline for the next description change.
 
 ## When to re-run
 

@@ -464,7 +464,7 @@ Why the split matters: if you tune on the same queries you score on, you get a d
 
 The output is a before/after description plus scores (for example, "train 14/15 → test 9/10"), and you decide whether to adopt it.
 
-When a skill isn't firing and you don't know why, `/skill-doctor` diagnoses it. The trigger eval tells you *that* the skill misses, and skill-doctor helps with *why*.
+`/skill-doctor` is a different tool. It reports which loaded skills went unused in your real sessions and how much context they cost. It doesn't test queries or explain why one missed. Use it to spot a skill that never fires in practice, then use the trigger eval to measure and fix that. See [Trigger evals vs /skill-doctor](deep-dive-into-evals.md#trigger-evals-vs-skill-doctor).
 
 ### The improvement loop
 
@@ -479,7 +479,7 @@ flowchart TD
     Q2 -- "No" --> Q3{"With-skill run<br/>fails an assertion?"}
     Q3 -- "Yes" --> S1["Fix the SKILL.md BODY<br/>generalise from the failure,<br/>don't patch for one prompt"]
     Q3 -- "No" --> Q4{"Trigger misses<br/>or false fires?"}
-    Q4 -- "Yes" --> D1["Fix the DESCRIPTION<br/>run_loop.py proposes and re-scores,<br/>up to 5 rounds; /skill-doctor for why"]
+    Q4 -- "Yes" --> D1["Fix the DESCRIPTION<br/>run_loop.py proposes and re-scores,<br/>up to 5 rounds"]
     D1 --> D2["Keep the best by held-out<br/>test score, not train score"]
     D2 --> D3["Re-run neighbouring skills'<br/>trigger evals: descriptions compete"]
     Q4 -- "No" --> Q6
@@ -629,6 +629,7 @@ Scoring only (for example, after a neighbouring skill changed):
 
 ```bash
 SC=<path to the skill-creator skill folder>     # the one containing scripts/run_eval.py
+PY=/opt/homebrew/bin/python3.13                 # any Python 3.10+; macOS's /usr/bin/python3 is 3.9
 REPO=$PWD                                       # this repo
 SKILL=safe-refactor                             # or new-component, release-check
 
@@ -636,11 +637,11 @@ git worktree add ../trigger-evals-wt HEAD
 cd ../trigger-evals-wt
 rm -rf .claude/skills/$SKILL                    # only in the worktree
 
-PYTHONPATH=$SC python3 -m scripts.run_eval \
+PYTHONPATH=$SC $PY -m scripts.run_eval \
   --eval-set   $REPO/.claude/skills/$SKILL/evals/trigger-evals.json \
   --skill-path $REPO/.claude/skills/$SKILL \
   --model claude-opus-5-5 \
-  --runs-per-query 3 --verbose > $REPO/$SKILL-triggers.json
+  --runs-per-query 3 --verbose > $TMPDIR/$SKILL-triggers.json   # keep run output out of the repo
 ```
 
 The JSON on stdout has a `trigger_rate` and `pass` per query plus a `summary` (passed/total). With `--verbose`, progress and the final `Results: N/M passed` go to stderr.
@@ -648,7 +649,7 @@ The JSON on stdout has a `trigger_rate` and `pass` per query plus a `summary` (p
 Tuning the description: same setup, with `run_loop.py`:
 
 ```bash
-PYTHONPATH=$SC python3 -m scripts.run_loop \
+PYTHONPATH=$SC $PY -m scripts.run_loop \
   --eval-set   $REPO/.claude/skills/$SKILL/evals/trigger-evals.json \
   --skill-path $REPO/.claude/skills/$SKILL \
   --model claude-opus-5-5 \
@@ -657,4 +658,4 @@ PYTHONPATH=$SC python3 -m scripts.run_loop \
 
 It holds out 40% of the set (`--holdout 0.4`), writes `results.json` and `report.html` for each run under `--results-dir`, and prints a `best_description` chosen by held-out score. It doesn't edit `SKILL.md`. Copy the description in yourself, then re-run the neighbouring skills' sets. Remove the worktree when you're done (`git worktree remove ../trigger-evals-wt`). Don't commit the result files, for the same reason as `evals/results/`.
 
-Use the model your team actually runs, because triggering changes between models. The CI workflow runs output evals only.
+Use the model your team actually runs, because triggering changes between models. The CI workflow runs output evals only. For a step-by-step guide, including a one-query smoke test, how to read the results and cleaning up, see [Running trigger evals](deep-dive-into-evals.md#running-trigger-evals).

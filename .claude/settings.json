@@ -1,5 +1,8 @@
 {
   "permissions": {
+    "allow": [
+      "Read(**/.env.example)"
+    ],
     "deny": [
       "Bash(npm publish:*)",
       "Bash(npx npm publish:*)",
@@ -8,7 +11,16 @@
       "Bash(pnpm changeset publish:*)",
       "Bash(pnpm exec changeset publish:*)",
       "Bash(npx changeset publish:*)",
-      "Bash(git push:*)"
+      "Bash(git push:*)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Edit(**/.env)",
+      "Edit(**/.env.*)"
     ]
+  },
+  "sandbox": {
+    "filesystem": {
+      "denyRead": ["**/.env", "**/.env.*"]
+    }
   }
 }

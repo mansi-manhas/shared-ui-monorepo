@@ -53,4 +53,4 @@ Finally: `git push --follow-tags`.
 
 ## CI release workflow (disabled)
 
-`.github/workflows/release.yml.txt` is disabled by its `.txt` suffix. With `GITHUB_TOKEN` it gets a 403, because `mansi-manhas` is a user account, not an org. The fix is a PAT secret (e.g. `GH_PACKAGES_TOKEN`) used for `NODE_AUTH_TOKEN` in the Publish step only. See `docs/pending.md` and `docs/release-workflow-explained.md` before touching it.
+`.github/workflows/release.yml.txt` is disabled by its `.txt` suffix. With `GITHUB_TOKEN` it gets a 403, because `mansi-manhas` is a user account, not an org. The fix is a PAT secret (e.g. `GH_PACKAGES_TOKEN`) used for `NODE_AUTH_TOKEN` in the Publish step only. Don't re-enable it unless the user asks.

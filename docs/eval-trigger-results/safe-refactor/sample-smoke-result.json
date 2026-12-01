@@ -1,0 +1,44 @@
+{
+  "skill_name": "safe-refactor",
+  "description": "Rename, replace, deprecate (mark @deprecated with a dev-only warning) or remove a prop or component in a published library (components-ui, auth-ui, navigation-ui, user-profile-ui), or raise a peer dependency floor, without breaking consumers. Use for any change to a published API that existing callers depend on, e.g. \"rename Breadcrumbs to BreadcrumbTrail\", \"replace the items prop\", \"retire DatePicker\", \"bump the React peer to 19\". Not for renaming local variables, internal helpers, or anything not exported from a package's src/index.ts.",
+  "results": [
+    {
+      "query": "rename the `isOpenState` local variable in Sidebar.tsx to `open`, it's purely internal",
+      "should_trigger": false,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 1,
+      "pass": true
+    },
+    {
+      "query": "can we rename UserDetails to ProfileDetails in user-profile-ui? keep it non-breaking",
+      "should_trigger": true,
+      "trigger_rate": 1.0,
+      "triggers": 1,
+      "runs": 1,
+      "pass": true
+    },
+    {
+      "query": "Sidebar's `collapsed` prop should be `isCollapsed` to match our boolean naming. navigation-ui is already used by 3 apps",
+      "should_trigger": true,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 1,
+      "pass": false
+    },
+    {
+      "query": "rename the `formatTrail` helper inside Breadcrumbs.tsx to something clearer, it isn't exported from the package",
+      "should_trigger": false,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 1,
+      "pass": true
+    }
+  ],
+  "summary": {
+    "total": 4,
+    "passed": 3,
+    "failed": 1
+  }
+}
+ 

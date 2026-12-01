@@ -13,6 +13,28 @@ Gaps that make it a good place to practice:
 [ ] The release workflow is turned off (`.github/workflows/release.yml.txt`)
 [x] Real refactoring scripts already exist (`scripts/find-breadcrumbs-usage.mjs`, `scripts/demo-legacy-consumer.mjs`)
 
+### How the pieces build on each other
+
+```mermaid
+flowchart TD
+    C["1. Context<br/>CLAUDE.md · rules · memory"] --> S["2. Skills<br/>reusable workflows"]
+    C --> H["4. Hooks<br/>enforced guardrails"]
+    C --> P["5. Permissions<br/>modes · sandbox · approvals"]
+    S --> A["3. Subagents<br/>delegation · parallel work"]
+    S --> M["6. MCP<br/>external tools + ui-registry"]
+    A --> PL["7. Plugin<br/>bundles skills, agents, hooks, MCP"]
+    H --> PL
+    M --> PL
+    P --> AU["8. Automation<br/>headless · CI · scheduled"]
+    PL --> AU
+    AU --> SDK["9. Agent SDK<br/>build your own agent"]
+    T["18. Testing your agent setup"] -. "checks every layer" .-> S
+    T -.-> A
+    T -.-> H
+    T -.-> M
+    T -.-> PL
+```
+
 ---
 
 ## 1. Context engineering (the foundation)
@@ -76,6 +98,29 @@ Skills and CLAUDE.md are suggestions. Hooks are enforced. Configure them with th
 | **PreToolUse** | Blocks edits to `dist/**` and `CHANGELOG.md`, and blocks reading `.env` |
 | **Stop** | If `packages/*/src` changed and there's no new `.changeset/*.md`, tells Claude to add one |
 | **SessionStart** | Prints `git status` and pending changesets |
+
+```mermaid
+sequenceDiagram
+    participant U as You
+    participant C as Claude
+    participant H as Hooks
+    participant R as Repo
+    H->>C: SessionStart: git status + pending changesets
+    U->>C: task
+    C->>H: PreToolUse (Edit dist/** or Read .env)
+    H-->>C: exit 2: blocked, with reason
+    C->>H: PreToolUse (Edit packages/x/src/Foo.tsx)
+    H-->>C: allowed
+    C->>R: edit file
+    R->>H: PostToolUse
+    H-->>C: tsc --noEmit errors for that package
+    C->>R: fix errors
+    C->>H: Stop
+    H-->>C: src changed, no .changeset/*.md: add one
+    C->>R: pnpm changeset
+    C->>H: Stop
+    H-->>U: done
+```
 
 ## 5. Permissions, safety and modes
 
@@ -248,6 +293,14 @@ Your CLAUDE.md, rules, skills, subagents, hooks, MCP server, and plugin are code
 | **Behavioral eval** | The agent finishes a real task correctly, end to end | Minutes per task, $$ | PRs touching `.claude/`, nightly |
 | **Benchmark / regression** | Pass rate, cost, and time across the golden task set | Longer, $$$ | Weekly, and on model or config changes |
 
+```mermaid
+flowchart BT
+    S["Static<br/>frontmatter, paths, schemas<br/>every commit · free"] --> U["Unit<br/>hooks, skill scripts, MCP handlers<br/>every commit · free"]
+    U --> T["Trigger<br/>right skill / agent fires<br/>on description change · low"]
+    T --> B["Behavioral eval<br/>real task, graded result<br/>.claude/ PRs, nightly · $$"]
+    B --> R["Benchmark<br/>pass rate, cost, time<br/>weekly, model change · $$$"]
+```
+
 ### 18.2 Static checks (cheap, run always)
 
 - [ ] A `scripts/lint-agent-config.mjs` that checks:
@@ -296,6 +349,19 @@ Run Claude headless against a known starting state and grade the **result**, not
   2. runs `claude -p "<task prompt>" --output-format json` with the project's settings
   3. runs graders against the resulting worktree
   4. records pass/fail, cost, turns, and duration in `agent-eval/results/<date>.json`
+
+```mermaid
+flowchart LR
+    G["Golden task list"] --> W["Fresh worktree<br/>at fixture commit"]
+    W --> C["claude -p task<br/>--output-format json"]
+    C --> D["Deterministic graders<br/>build · typecheck · test ·<br/>changeset bump · diff scope"]
+    C --> J["LLM judge<br/>subjective checks only"]
+    D --> X["results/date.json<br/>pass · cost · turns · time"]
+    J --> X
+    X --> N{"Run N times<br/>pass rate ≥ threshold?"}
+    N -- no --> F["Fail CI / tighten skill"]
+    N -- yes --> OK["Pass"]
+```
 - [ ] **Deterministic graders first.** These are the backbone:
   - `pnpm build` and `pnpm typecheck` pass
   - `pnpm test` passes, including tests the agent didn't write
@@ -346,9 +412,30 @@ Run Claude headless against a known starting state and grade the **result**, not
 - [ ] **Nightly or weekly (`/schedule`):** the full golden set with N runs each. Post the pass-rate and cost trend, and open an issue when a task regresses.
 - [ ] Keep eval API keys in CI secrets with spend limits, and never in the repo.
 
+```mermaid
+flowchart TD
+    PR["Pull request"] --> fast["Static lint · hook, script, MCP unit tests<br/>fast, free"]
+    PR --> q{"Touches .claude/**,<br/>CLAUDE.md or plugin?"}
+    q -- yes --> smoke["Trigger tests +<br/>2–3 golden tasks<br/>budget cap"]
+    q -- no --> skip["Skip agent evals"]
+    cron["Nightly / weekly (/schedule)"] --> full["Full golden set × N runs"]
+    full --> trend["Post pass-rate + cost trend"]
+    full --> reg{"Task regressed?"}
+    reg -- yes --> issue["Open an issue"]
+```
+
 ### 18.10 Production feedback loop
 
 - [ ] When Claude makes a mistake in real work, **turn it into a golden task** before you fix the config. That way the fix is proven and can't silently regress later.
+
+```mermaid
+flowchart LR
+    M["Claude makes a mistake<br/>in real work"] --> G["Write a golden task<br/>that reproduces it"]
+    G --> F1["Run: fails"]
+    F1 --> FIX["Change CLAUDE.md, rule,<br/>skill or hook"]
+    FIX --> F2["Run: passes"]
+    F2 --> K["Keep task in the suite<br/>+ note in agent-lessons.md"]
+```
 - [ ] Review OpenTelemetry metrics and `/cost` monthly to find tasks that are getting more expensive.
 - [ ] Retire evals that pass 100% for months, or move them to the weekly job, to keep the PR checks fast.
 

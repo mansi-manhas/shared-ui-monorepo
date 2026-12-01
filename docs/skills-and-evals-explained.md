@@ -24,6 +24,25 @@ A skill isn't documentation that Claude reads at the start of every session. It 
 | 2. SKILL.md body | The steps | Only after the skill triggers |
 | 3. Extra files | Reference docs, scripts | Only when a step says to read or run them |
 
+```mermaid
+flowchart LR
+    subgraph Always["Always in context"]
+        F["Frontmatter of every skill<br/>name + description"]
+    end
+    subgraph OnTrigger["After a match"]
+        B["SKILL.md body<br/>steps + decisions"]
+    end
+    subgraph OnDemand["Only when a step says so"]
+        R["references/ or docs/<br/>one section"]
+        S["scripts/<br/>output only, never source"]
+    end
+    Q(["User request"]) --> F
+    F -- "description matches" --> B
+    F -- "no match" --> N(["Skill stays unloaded"])
+    B -- "conditional pointer" --> R
+    B -- "run command" --> S
+```
+
 Each layer maps to one of three ideas: **frontmatter descriptions** decide when a skill triggers, **progressive disclosure** keeps the body short and defers detail, and **bundled scripts** replace fragile manual work with a command. The rest of this article covers each one.
 
 ---
@@ -219,6 +238,24 @@ Here is how the three layers combine when you type "rename the Breadcrumbs `item
 3. **Script**: Claude runs it and gets the baseline call sites, without ever reading the script's source.
 4. **Progressive disclosure**: step 2 picks Pattern 1, so Claude reads only that section of `docs/demo-safe-refactoring.md`. Patterns 2–4 and `packaging.md` stay unread.
 
+```mermaid
+sequenceDiagram
+    participant U as You
+    participant C as Claude
+    participant SK as safe-refactor/
+    participant FS as Repo
+    U->>C: rename the Breadcrumbs items prop to trail
+    Note over C: compares request with every<br/>skill description (layer 1)
+    C->>SK: load SKILL.md body (layer 2)
+    SK-->>C: 96 lines of steps
+    C->>SK: step 1: run scripts/find-usages.mjs
+    SK-->>C: baseline call sites (output only)
+    Note over C: step 2: picks Pattern 1
+    C->>FS: read Pattern 1 section of<br/>docs/demo-safe-refactoring.md (layer 3)
+    FS-->>C: one section
+    Note over FS: Patterns 2–4 and packaging.md<br/>stay unread
+```
+
 Context used: one description match, one short body, one script's output, one doc section. The rest of the material stays on disk until a different request needs it.
 
 ## Checklist for writing a skill
@@ -242,6 +279,63 @@ Measuring a skill means answering two separate questions:
 2. **Does it help once it fires?** Is the result better than what Claude would have done without the skill? This is **output quality**, and the SKILL.md body controls it.
 
 They fail in different ways and you fix them in different places, so measure them separately.
+
+### The lifecycle at a glance
+
+Both kinds of eval follow the same cycle: create them, run them, review the results, improve, and re-run whenever something they depend on changes. The two tracks run side by side and meet at review. The rest of this section explains each box.
+
+```mermaid
+flowchart TD
+    START(["Skill written or edited"])
+
+    subgraph CREATE["① Create evals"]
+        direction TB
+        OC["Output evals<br/>2–4 cases in evals/case-name/<br/>prompt.md · case.yaml · graders/"]
+        OA["3–5 assertions per case<br/>each must FAIL without the skill<br/>script-checkable → check by script"]
+        TC["Trigger evals<br/>~20 queries labelled should_trigger"]
+        TS["8–10 varied positives<br/>+ 8–10 near-miss negatives<br/>split 60% train / 40% held-out test"]
+        OC --> OA
+        TC --> TS
+    end
+
+    subgraph RUN["② Run evals · throwaway worktree · real, billed runs"]
+        direction TB
+        OR["Each case runs twice:<br/>with the skill vs without it (baseline)"]
+        OG["Graders score every run<br/>→ skill-workspace/iteration-N/"]
+        TR["Each query runs 3× via claude -p<br/>→ trigger rate, not a coin flip"]
+        OR --> OG
+    end
+
+    subgraph REVIEW["③ Review"]
+        direction TB
+        RV["Viewer: Outputs + Benchmark tabs<br/>analyst flags always-passing and flaky checks<br/>you add feedback per run"]
+        OK{"Beats the baseline<br/>and triggers correctly?"}
+        RV --> OK
+    end
+
+    subgraph IMPROVE["④ Improve · see 'The improvement loop'"]
+        FIX["Fix the eval, the SKILL.md body,<br/>or the description"]
+    end
+
+    subgraph KEEP["⑤ Keep it working"]
+        SHIP["Commit skill + evals<br/>CI runs them on .claude/skills/** changes"]
+        WATCH{"Something changed?<br/>body · description · neighbour skill<br/>model · CLAUDE.md or rules"}
+        SHIP --> WATCH
+    end
+
+    START --> OC
+    START --> TC
+    OA --> OR
+    TS --> TR
+    OG --> RV
+    TR --> RV
+    OK -- "No" --> FIX
+    FIX -- "re-run → iteration N+1" --> OR
+    FIX -- "re-score" --> TR
+    OK -- "Yes, or no further gains" --> SHIP
+    WATCH -- "Yes: output evals" --> OR
+    WATCH -- "Yes: trigger evals" --> TR
+```
 
 ### Evals for output quality
 
@@ -370,6 +464,39 @@ The output is a before/after description plus scores (for example, "train 14/15 
 
 When a skill isn't firing and you don't know why, `/skill-doctor` diagnoses it. The trigger eval tells you *that* the skill misses, and skill-doctor helps with *why*.
 
+### The improvement loop
+
+A failing result doesn't always mean the skill is wrong. Sometimes the eval is. Before editing anything, work out *which* file the failure points at: the eval, the SKILL.md body, or the description. Then re-run, compare against the previous iteration, and stop when the numbers stop moving.
+
+```mermaid
+flowchart TD
+    R(["Results from iteration N"]) --> Q1{"Assertion passes both<br/>with AND without the skill?"}
+    Q1 -- "Yes" --> E1["Fix the EVAL<br/>it doesn't discriminate: rewrite it to test<br/>what the skill teaches, or drop it"]
+    Q1 -- "No" --> Q2{"Case flips between runs?"}
+    Q2 -- "Yes" --> E2["Fix the EVAL<br/>flaky: make the prompt or<br/>assertion more specific"]
+    Q2 -- "No" --> Q3{"With-skill run<br/>fails an assertion?"}
+    Q3 -- "Yes" --> S1["Fix the SKILL.md BODY<br/>generalise from the failure,<br/>don't patch for one prompt"]
+    Q3 -- "No" --> Q4{"Trigger misses<br/>or false fires?"}
+    Q4 -- "Yes" --> D1["Fix the DESCRIPTION<br/>run_loop.py proposes and re-scores,<br/>up to 5 rounds; /skill-doctor for why"]
+    D1 --> D2["Keep the best by held-out<br/>test score, not train score"]
+    D2 --> D3["Re-run neighbouring skills'<br/>trigger evals: descriptions compete"]
+    Q4 -- "No" --> Q6
+    E1 --> RR["Re-run into iteration N+1"]
+    E2 --> RR
+    S1 --> RR
+    D3 --> RR
+    RR --> Q5{"Better than iteration N?"}
+    Q5 -- "Yes, keep going" --> R
+    Q5 -- "No, plateaued" --> Q6{"Beats the baseline?"}
+    Q6 -- "Yes" --> DONE(["Adopt: commit skill + evals"])
+    Q6 -- "No" --> CUT["Rethink or delete the skill:<br/>it costs context for nothing"]
+```
+
+Two things this loop guards against:
+
+- **Overfitting.** With only 2–4 cases, it's easy to tune the skill until those exact prompts pass. The held-out trigger split and "generalise from the failure" both exist to catch that.
+- **Measuring the wrong thing.** An always-passing assertion makes a skill look fine when it adds nothing. Fixing the eval is a legitimate step in the loop, not cheating, as long as the new assertion still describes what a good result looks like.
+
 ### Making it regular, not one-off
 
 When to re-run, and which eval:
@@ -401,6 +528,8 @@ Notes for the skills in this repo:
 - [ ] Mechanical assertions are checked by a script, not judged.
 - [ ] A ~20-query trigger set, half near-miss negatives.
 - [ ] Descriptions tuned on train queries and chosen by held-out test score.
+- [ ] Failures traced to the right file first: the eval, the body, or the description.
+- [ ] Iterations compared until they plateau; a skill that never beats the baseline is reworked or deleted.
 - [ ] Evals re-run after skill edits, neighbouring skill changes and model upgrades.
 
 ---

@@ -90,6 +90,19 @@ flowchart LR
 
 Other packages read a library's built `dist/` folder, not its source. So you must build before you type check.
 
+```mermaid
+flowchart LR
+    cu["components-ui<br/>dist/"] --> au["auth-ui<br/>dist/"]
+    cu --> nu["navigation-ui<br/>dist/"]
+    cu --> up["user-profile-ui<br/>dist/"]
+    au --> demo["demo-app<br/>tsc --noEmit + vite build"]
+    nu --> demo
+    up --> demo
+    cu --> demo
+```
+
+`pnpm -r run build` follows this order, so a library is always built before anything that imports it. `pnpm typecheck` runs that build first, then `tsc --noEmit` everywhere.
+
 ### `pnpm build`
 Runs `build` in every package (`pnpm -r run build`). Libraries build with tsup into `dist/`. The demo app runs `tsc --noEmit && vite build`.
 

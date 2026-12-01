@@ -6,6 +6,16 @@ Fix: use a personal access token (classic) instead of GITHUB_TOKEN for the regis
 2. Add it as a repo secret, e.g. GH_PACKAGES_TOKEN.
 3. Update the workflow to use it for both the npm auth token and the publish step.
 
+```mermaid
+flowchart TD
+    A["Release workflow: Publish step"] --> B{"Auth token"}
+    B -- "GITHUB_TOKEN<br/>(user-owned repo)" --> C["403 on metadata fetch<br/>nothing published"]
+    B -- "GH_PACKAGES_TOKEN<br/>(classic PAT)" --> D["Publish succeeds"]
+    E["1. Create PAT<br/>write:packages, read:packages, repo"] --> F["2. Save as repo secret<br/>GH_PACKAGES_TOKEN"]
+    F --> G["3. Point NODE_AUTH_TOKEN<br/>at the secret"]
+    G --> B
+```
+
 Next step - Edit release.yml to swap NODE_AUTH_TOKEN/publish step over to reference that new secret (after creating the PAT and adding the secret in GitHub settings)?
 ---
 
@@ -34,6 +44,21 @@ The root `pnpm test` script is still a placeholder that exits 1. This is the agr
 4. **Behaviour and a11y tests.** Querying with `getByRole` / `getByLabelText` also checks the a11y wiring. `vitest-axe` can be added later.
 5. **One consumer test against built `dist/`.** This mirrors the "the compiler is not a safety net" point: consumers type-check against `dist/`, not source.
 
+```mermaid
+flowchart TD
+    subgraph Libs["Each library: src/**/*.test.tsx (Vitest + RTL + jsdom)"]
+        L1["1. Deprecation characterization<br/>old vs new API: same output, warn once"]
+        L2["2. API surface snapshot<br/>Object.keys of src/index"]
+        L3["3. Type contracts<br/>expectTypeOf: deprecated props still accepted"]
+        L4["4. Behaviour + a11y<br/>getByRole / getByLabelText"]
+    end
+    L5["5. Consumer test<br/>against built dist/"]
+    Libs --> T["pnpm test → pnpm -r test"]
+    L5 --> T
+    T --> V["pnpm run publish:verify"]
+    V --> P["publish"]
+```
+
 ### Playwright / Playwright MCP: not now
 
 - **Playwright MCP** lets Claude drive a browser during a session. It's useful for ad-hoc visual checks of the demo app (for example, the Sidebar/NavigationPanel toggle), but it isn't a CI test suite.
@@ -57,6 +82,15 @@ Storybook doesn't replace demo-app. They do different jobs:
 
 - **demo-app** checks the libraries together, the way a real consumer uses them: through `dist/`, with routing, the theme and providers.
 - **Storybook** renders each component on its own, in every state (variants, disabled, error, empty, long text). It also serves as living docs for consumers.
+
+```mermaid
+flowchart LR
+    src["packages/*/src<br/>components + *.stories.tsx"]
+    src -- "tsup (src/index.ts only)" --> dist["dist/"]
+    dist --> demo["demo-app<br/>real consumer: routing, theme, providers"]
+    src -- "imports source, hot reload" --> sb["packages/storybook<br/>theme + router + mock-session decorators"]
+    note["*.stories.tsx are not imported by<br/>src/index.ts, so they never reach dist/"] -.- dist
+```
 
 ### Layout
 

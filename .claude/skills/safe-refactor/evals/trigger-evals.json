@@ -1,0 +1,25 @@
+[
+  {"query": "Sidebar's `collapsed` prop should be `isCollapsed` to match our boolean naming. navigation-ui is already used by 3 apps", "should_trigger": true},
+  {"query": "can we rename UserDetails to ProfileDetails in user-profile-ui? keep it non-breaking", "should_trigger": true},
+  {"query": "LoginForm takes `errorMessage` as a string but I want an `error` prop that accepts a ReactNode instead", "should_trigger": true},
+  {"query": "we're done supporting react-router 6, make v7 the minimum for all the libs", "should_trigger": true},
+  {"query": "mark NavigationPanel's `width` prop deprecated, we want people on a new `size` prop instead", "should_trigger": true},
+  {"query": "Breadcrumbs still has both `items` and `trail`. Let's finally get rid of `items`", "should_trigger": true},
+  {"query": "Tabs `onChange` should hand back the whole TabItem, not just the value string. how do we change that without breaking people", "should_trigger": true},
+  {"query": "merge Sidebar and NavigationPanel into one component in navigation-ui, they're 90% the same", "should_trigger": true},
+  {"query": "teh Modal `actions` prop name is bad, rename to `footer` pls", "should_trigger": true},
+  {"query": "@mui/material ^5 -> ^6 in peerDeps across components-ui, auth-ui, navigation-ui, user-profile-ui", "should_trigger": true},
+  {"query": "Select's `options` shape is {label, value}, I want {text, id} to match our API. Consumers depend on it so be careful", "should_trigger": true},
+
+  {"query": "rename the `isOpenState` local variable in Sidebar.tsx to `open`, it's purely internal", "should_trigger": false},
+  {"query": "rename the `formatTrail` helper inside Breadcrumbs.tsx to something clearer, it isn't exported from the package", "should_trigger": false},
+  {"query": "the Breadcrumbs separator renders the wrong grey in dark mode, can you fix it", "should_trigger": false},
+  {"query": "add an optional `size` prop to Spinner with small/medium/large, defaulting to medium", "should_trigger": false},
+  {"query": "add a Stepper component to components-ui for multi-step forms", "should_trigger": false},
+  {"query": "rename the `demoUser` fixture in demo-app's ShowcasePage to `sampleUser`", "should_trigger": false},
+  {"query": "bump typescript to 5.6 in the root devDependencies and make sure everything still typechecks", "should_trigger": false},
+  {"query": "are we ready to release? I deprecated DatePicker last week and want to make sure nothing's off", "should_trigger": false},
+  {"query": "refactor LoginForm's submit handler to use useCallback, no change to its props or exports", "should_trigger": false},
+  {"query": "publish components-ui with the DatePicker deprecation in it", "should_trigger": false},
+  {"query": "why does DatePicker log a deprecation warning in the console when I use it in the demo?", "should_trigger": false}
+]

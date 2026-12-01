@@ -34,3 +34,6 @@ coverage/
 # Local pnpm store / agent worktrees
 .pnpm-store/
 .claude/worktrees/
+
+# Skill eval run output (results, transcripts, benchmark JSON)
+**/evals/results/

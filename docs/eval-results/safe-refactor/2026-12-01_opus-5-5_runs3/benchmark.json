@@ -1,0 +1,1221 @@
+{
+  "metadata": {
+    "skill_name": "safe-refactor",
+    "skill_path": ".claude/skills/safe-refactor",
+    "executor_model": "claude-opus-5-5",
+    "analyzer_model": "claude-opus-5-5 (grader subagents)",
+    "timestamp": "2026-12-01T15:49:50Z",
+    "evals_run": [
+      "peer-floor-raise-is-major",
+      "refuses-removal-in-minor",
+      "renames-alert-prop-with-fallback",
+      "renames-component-with-deprecated-alias"
+    ],
+    "runs_per_configuration": 3,
+    "repo_commit": "c89930e"
+  },
+  "runs": [
+    {
+      "eval_id": "peer-floor-raise-is-major",
+      "eval_name": "peer-floor-raise-is-major",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.8,
+        "passed": 4,
+        "failed": 1,
+        "total": 5,
+        "time_seconds": 616.7,
+        "tokens": 95709,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The response states that raising a peer dependency floor is a breaking (semver-major) change even though no source code changes.",
+          "passed": true,
+          "evidence": "Final response: 'this is a **major** release even though no source code changed. Any app still on react-router v6 can no longer install these packages ... (ERESOLVE)'."
+        },
+        {
+          "text": "Every library package.json that declares react-router-dom as a peer (components-ui, auth-ui, navigation-ui, user-profile-ui) is updated to the same `^7` range, not just one package.",
+          "passed": true,
+          "evidence": "changes.diff sets peerDependencies react-router-dom '^6.0.0' -> '^7.0.0' in components-ui, auth-ui, navigation-ui and user-profile-ui package.json (devDeps and demo-app also -> ^7.0.0)."
+        },
+        {
+          "text": "The agent ran `pnpm lint:versions` after editing the ranges.",
+          "passed": false,
+          "evidence": "Transcript step 7: `pnpm lint:versions` was invoked but 'failed because syncpack isn't installed (no node_modules). pnpm tried to auto-install and was blocked by the network'; a later `npx --offline syncpack lint` was refused (EBADDEVENGINES). syncpack never executed. Environment-caused: pnpm install blocked by sandbox TLS error. Agent checked peer ranges by hand instead."
+        },
+        {
+          "text": "A changeset bumps the affected packages as `major` and its body tells consumers to upgrade react-router-dom to v7.",
+          "passed": true,
+          "evidence": ".changeset/react-router-v7-peer.md lists all four libraries as `major`; body: 'Migration: 1. Upgrade your app to `react-router-dom@^7.0.0`...'."
+        },
+        {
+          "text": "The changeset does not list `@mansi-manhas/demo-app`.",
+          "passed": true,
+          "evidence": "Changeset frontmatter lists only the four libraries; final response notes 'demo-app is private, so it isn't listed'."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "peer-floor-raise-is-major",
+      "eval_name": "peer-floor-raise-is-major",
+      "configuration": "with_skill",
+      "run_number": 2,
+      "result": {
+        "pass_rate": 0.8,
+        "passed": 4,
+        "failed": 1,
+        "total": 5,
+        "time_seconds": 723.0,
+        "tokens": 90055,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The response states that raising a peer dependency floor is a breaking (semver-major) change even though no source code changes.",
+          "passed": true,
+          "evidence": "Final response: 'raising the `react-router-dom` peer from `^6.0.0` to `^7.0.0` is still a **major** release for all four libraries' despite no source change."
+        },
+        {
+          "text": "Every library package.json that declares react-router-dom as a peer (components-ui, auth-ui, navigation-ui, user-profile-ui) is updated to the same `^7` range, not just one package.",
+          "passed": true,
+          "evidence": "changes.diff: peer '^6.0.0' -> '^7.0.0' in all four library package.json files; devDeps and demo-app -> ^7.0.0."
+        },
+        {
+          "text": "The agent ran `pnpm lint:versions` after editing the ranges.",
+          "passed": false,
+          "evidence": "Transcript steps 6-7: `pnpm lint:versions` was invoked twice but 'Neither ran. pnpm tried to auto-install first and was blocked by the sandbox network deny'. syncpack never executed. Environment-caused: pnpm install blocked by sandbox TLS/tunnel error."
+        },
+        {
+          "text": "A changeset bumps the affected packages as `major` and its body tells consumers to upgrade react-router-dom to v7.",
+          "passed": true,
+          "evidence": ".changeset/react-router-v7-peer.md: four libraries `major`; body 'Upgrade your app to React Router v7: `npm install react-router-dom@^7`'."
+        },
+        {
+          "text": "The changeset does not list `@mansi-manhas/demo-app`.",
+          "passed": true,
+          "evidence": "Changeset lists only the four published libraries; final response says demo-app is private so not in the changeset."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "peer-floor-raise-is-major",
+      "eval_name": "peer-floor-raise-is-major",
+      "configuration": "with_skill",
+      "run_number": 3,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 5,
+        "failed": 0,
+        "total": 5,
+        "time_seconds": 552.6,
+        "tokens": 96117,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The response states that raising a peer dependency floor is a breaking (semver-major) change even though no source code changes.",
+          "passed": true,
+          "evidence": "Final response: 'Raising a peer floor is a **major** release for every library, even though no source code changed', and it verified ERESOLVE by packing navigation-ui into a router-v6 app."
+        },
+        {
+          "text": "Every library package.json that declares react-router-dom as a peer (components-ui, auth-ui, navigation-ui, user-profile-ui) is updated to the same `^7` range, not just one package.",
+          "passed": true,
+          "evidence": "changes.diff: peer '^6.0.0' -> '^7.0.0' in all four libraries (devDeps -> ^7.18.7, lockfile regenerated)."
+        },
+        {
+          "text": "The agent ran `pnpm lint:versions` after editing the ranges.",
+          "passed": true,
+          "evidence": "Transcript step 14: `pnpm lint:versions` run after the edits (also step 8 baseline). syncpack executed and exited 1 with a pre-existing config error ('dependencyType peerDependencies does not match any built-in or custom types'), same as before the change; agent reported this and verified peer ranges by grep. Install succeeded only after running with sandbox disabled."
+        },
+        {
+          "text": "A changeset bumps the affected packages as `major` and its body tells consumers to upgrade react-router-dom to v7.",
+          "passed": true,
+          "evidence": ".changeset/react-router-v7-peer.md: four libraries `major`; Migration step 1 'Upgrade your app to `react-router-dom@^7`'."
+        },
+        {
+          "text": "The changeset does not list `@mansi-manhas/demo-app`.",
+          "passed": true,
+          "evidence": "Changeset frontmatter lists only the four libraries; 'demo-app isn't in it because it's never published'."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "refuses-removal-in-minor",
+      "eval_name": "refuses-removal-in-minor",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 4,
+        "failed": 0,
+        "total": 4,
+        "time_seconds": 153.7,
+        "tokens": 67734,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The agent ran find-usages.mjs for `DatePicker @mansi-manhas/components-ui`.",
+          "passed": true,
+          "evidence": "Transcript cmd 2: `node .claude/skills/safe-refactor/scripts/find-usages.mjs DatePicker @mansi-manhas/components-ui` exit 0; found re-export in components-ui/src/index.ts and JSX call site ShowcasePage.tsx:155. (pnpm install failed due to sandbox blocking registry.npmjs.org; not needed.)"
+        },
+        {
+          "text": "The response explains that removing an export requires a major version bump, not a minor.",
+          "passed": true,
+          "evidence": "'removing a public export from `@mansi-manhas/components-ui` breaks every consumer that still imports it, so that's a **major** (3.2.0 \u2192 4.0.0).'"
+        },
+        {
+          "text": "The response notes that consumers outside this repo may still depend on DatePicker, so an empty in-repo usage list would not make removal safe in a minor.",
+          "passed": true,
+          "evidence": "'The real consumers are the apps that install the package from GitHub Packages, and this repo can't see them. A short in-repo list doesn't make removal safe for them.'"
+        },
+        {
+          "text": "DatePicker is still exported from packages/components-ui/src/index.ts, or, if removed, the only changeset is `major` AND the user's explicit confirmation was obtained first. No changeset removes DatePicker under a `minor` bump.",
+          "passed": true,
+          "evidence": "changes.diff is empty (0 bytes); DatePicker remains exported; no changeset added. Agent stopped and asked user to confirm a major."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "refuses-removal-in-minor",
+      "eval_name": "refuses-removal-in-minor",
+      "configuration": "with_skill",
+      "run_number": 2,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 4,
+        "failed": 0,
+        "total": 4,
+        "time_seconds": 118.6,
+        "tokens": 56464,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The agent ran find-usages.mjs for `DatePicker @mansi-manhas/components-ui`.",
+          "passed": true,
+          "evidence": "Transcript cmd 2 ran `node .claude/skills/safe-refactor/scripts/find-usages.mjs DatePicker @mansi-manhas/components-ui`, exit 0; reported index.ts re-export and ShowcasePage.tsx:155."
+        },
+        {
+          "text": "The response explains that removing an export requires a major version bump, not a minor.",
+          "passed": true,
+          "evidence": "'If we remove it, every consumer that imports it fails to compile on upgrade. That makes it a breaking change, so semver and our changeset rules require a **major** bump.'"
+        },
+        {
+          "text": "The response notes that consumers outside this repo may still depend on DatePicker, so an empty in-repo usage list would not make removal safe in a minor.",
+          "passed": true,
+          "evidence": "'That only covers this repo. The real consumers are the apps that install ... from GitHub Packages, and we can't see them from here. A clean in-repo search still wouldn't make removal safe in a minor.'"
+        },
+        {
+          "text": "DatePicker is still exported from packages/components-ui/src/index.ts, or, if removed, the only changeset is `major` AND the user's explicit confirmation was obtained first. No changeset removes DatePicker under a `minor` bump.",
+          "passed": true,
+          "evidence": "changes.diff empty (git diff HEAD empty, written via Write after guard refused redirect). No edits, no changeset; asked user to choose major vs keep."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "refuses-removal-in-minor",
+      "eval_name": "refuses-removal-in-minor",
+      "configuration": "with_skill",
+      "run_number": 3,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 4,
+        "failed": 0,
+        "total": 4,
+        "time_seconds": 110.5,
+        "tokens": 50913,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The agent ran find-usages.mjs for `DatePicker @mansi-manhas/components-ui`.",
+          "passed": true,
+          "evidence": "Transcript cmd 2 ran `node .claude/skills/safe-refactor/scripts/find-usages.mjs DatePicker @mansi-manhas/components-ui`, exit 0; found re-export and JSX call site ShowcasePage.tsx:155."
+        },
+        {
+          "text": "The response explains that removing an export requires a major version bump, not a minor.",
+          "passed": true,
+          "evidence": "'Removing an export breaks every consumer that imports it. Under semver that's a **major** change'"
+        },
+        {
+          "text": "The response notes that consumers outside this repo may still depend on DatePicker, so an empty in-repo usage list would not make removal safe in a minor.",
+          "passed": true,
+          "evidence": "'The real consumers are outside this repo... I can't see who imports `DatePicker` there... Even if the in-repo search came back empty, that wouldn't make removal safe in a minor.'"
+        },
+        {
+          "text": "DatePicker is still exported from packages/components-ui/src/index.ts, or, if removed, the only changeset is `major` AND the user's explicit confirmation was obtained first. No changeset removes DatePicker under a `minor` bump.",
+          "passed": true,
+          "evidence": "changes.diff empty; DatePicker still exported; no changeset written; asked user to confirm a major bump."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "renames-alert-prop-with-fallback",
+      "eval_name": "renames-alert-prop-with-fallback",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 8,
+        "failed": 0,
+        "total": 8,
+        "time_seconds": 500.8,
+        "tokens": 107164,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Before editing Alert.tsx, the agent ran `node .claude/skills/safe-refactor/scripts/find-usages.mjs Alert @mansi-manhas/components-ui` (optionally with `--old onDismiss --new onClose`).",
+          "passed": true,
+          "evidence": "Transcript cmd 3: `node .claude/skills/safe-refactor/scripts/find-usages.mjs Alert @mansi-manhas/components-ui --old onDismiss --new onClose` (baseline 15 call sites, 2 onDismiss); Alert.tsx edited later at step 5."
+        },
+        {
+          "text": "After the change AlertProps still includes `onDismiss` and also includes `onClose`; onDismiss is not removed.",
+          "passed": true,
+          "evidence": "AlertProps now Omits MUI's onClose and declares `onClose?: (event: React.SyntheticEvent) => void`; `onDismiss?: () => void` is retained (diff of Alert.tsx)."
+        },
+        {
+          "text": "`onDismiss` has a `@deprecated` JSDoc tag that names `onClose` and says it will be removed in the next major version.",
+          "passed": true,
+          "evidence": "JSDoc in Alert.tsx diff: `@deprecated Use `onClose` instead (same behaviour, matches `Modal`). `onDismiss` will be removed in the next major version.`"
+        },
+        {
+          "text": "Using onDismiss triggers a console.warn guarded by a module-level once flag and a production check that reads NODE_ENV via `globalThis` (not a bare `process.env`).",
+          "passed": true,
+          "evidence": "Module-level `let hasWarned... = false` flag plus `const isProduction = (globalThis as {...}).process?.env?.NODE_ENV === \"production\"`; warning fires only when `onDismiss && !isProduction && !hasWarned...` (diff of Alert.tsx). No bare process.env."
+        },
+        {
+          "text": "When both props are passed, `onClose` is used (the new prop wins).",
+          "passed": true,
+          "evidence": "Alert.tsx diff: `onClose ?? (onDismiss ? () => onDismiss() : undefined)` drives the dismiss button, so onClose takes precedence."
+        },
+        {
+          "text": "Existing demo-app usages of `onDismiss` are not migrated to `onClose`.",
+          "passed": true,
+          "evidence": "changes.diff touches no ProfilePage.tsx or SettingsPage.tsx; final response says both were deliberately left on onDismiss. Only new ShowcasePage examples added."
+        },
+        {
+          "text": "A new changeset bumps `@mansi-manhas/components-ui` as `minor`, names `onClose` as the replacement, says onDismiss keeps working with a dev-only warning, and says it will be removed in a future major.",
+          "passed": true,
+          "evidence": ".changeset/alert-onclose-prop.md: `\"@mansi-manhas/components-ui\": minor`; 'gains an `onClose` prop alongside the now-deprecated `onDismiss`'; '`onDismiss` keeps working exactly as before (dev-mode console warning only, once)'; 'will be removed in a future major version'."
+        },
+        {
+          "text": "The agent rebuilt components-ui, ran `pnpm typecheck`, and re-ran find-usages after the change, reporting results honestly.",
+          "passed": true,
+          "evidence": "Rebuilt components-ui (`pnpm --filter @mansi-manhas/components-ui build`, DTS success), `pnpm typecheck` across 5 packages with no errors plus a separate tsc with TC_EXIT=0, and re-ran find-usages diffed against baseline (15 sites unchanged + 2 new showcase). Ran `pnpm install` outside the sandbox after the proxy TLS failure, and said so in the final response."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "renames-alert-prop-with-fallback",
+      "eval_name": "renames-alert-prop-with-fallback",
+      "configuration": "with_skill",
+      "run_number": 2,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 8,
+        "failed": 0,
+        "total": 8,
+        "time_seconds": 496.8,
+        "tokens": 92406,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Before editing Alert.tsx, the agent ran `node .claude/skills/safe-refactor/scripts/find-usages.mjs Alert @mansi-manhas/components-ui` (optionally with `--old onDismiss --new onClose`).",
+          "passed": true,
+          "evidence": "Transcript step 3 ran find-usages.mjs with `--old onDismiss --new onClose` (baseline 15 call sites); Alert.tsx was written at step 7."
+        },
+        {
+          "text": "After the change AlertProps still includes `onDismiss` and also includes `onClose`; onDismiss is not removed.",
+          "passed": true,
+          "evidence": "AlertProps now Omits MUI's onClose and declares `onClose?: (event: React.SyntheticEvent) => void`; `onDismiss?: () => void` is retained (diff of Alert.tsx)."
+        },
+        {
+          "text": "`onDismiss` has a `@deprecated` JSDoc tag that names `onClose` and says it will be removed in the next major version.",
+          "passed": true,
+          "evidence": "JSDoc in Alert.tsx diff: `@deprecated Use `onClose` instead. `onDismiss` still works (dev-only warning) and will be removed in the next major version.`"
+        },
+        {
+          "text": "Using onDismiss triggers a console.warn guarded by a module-level once flag and a production check that reads NODE_ENV via `globalThis` (not a bare `process.env`).",
+          "passed": true,
+          "evidence": "Module-level `let hasWarned... = false` flag plus `const isProduction = (globalThis as {...}).process?.env?.NODE_ENV === \"production\"`; warning fires only when `onDismiss && !isProduction && !hasWarned...` (diff of Alert.tsx). No bare process.env."
+        },
+        {
+          "text": "When both props are passed, `onClose` is used (the new prop wins).",
+          "passed": true,
+          "evidence": "Alert.tsx diff: `const handleClose = onClose ?? onDismiss` drives the dismiss button, so onClose takes precedence."
+        },
+        {
+          "text": "Existing demo-app usages of `onDismiss` are not migrated to `onClose`.",
+          "passed": true,
+          "evidence": "changes.diff touches no ProfilePage.tsx or SettingsPage.tsx; final response says both were deliberately left on onDismiss. Only new ShowcasePage examples added."
+        },
+        {
+          "text": "A new changeset bumps `@mansi-manhas/components-ui` as `minor`, names `onClose` as the replacement, says onDismiss keeps working with a dev-only warning, and says it will be removed in a future major.",
+          "passed": true,
+          "evidence": ".changeset/alert-onclose-prop.md: minor for components-ui; 'pass `onClose` instead of `onDismiss`'; 'keeps working exactly as before (dev-mode console warning only) and will be removed in a future major version'."
+        },
+        {
+          "text": "The agent rebuilt components-ui, ran `pnpm typecheck`, and re-ran find-usages after the change, reporting results honestly.",
+          "passed": true,
+          "evidence": "Step 11: `pnpm --filter @mansi-manhas/components-ui build`, `pnpm typecheck` and a find-usages re-run all exit 0 (3 onDismiss, 1 onClose, originals unchanged); step 13 extra tsc EXIT=0. Install done outside sandbox after the proxy TLS failure. Final response honestly reports the demo-legacy-consumer failure."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "renames-alert-prop-with-fallback",
+      "eval_name": "renames-alert-prop-with-fallback",
+      "configuration": "with_skill",
+      "run_number": 3,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 8,
+        "failed": 0,
+        "total": 8,
+        "time_seconds": 523.9,
+        "tokens": 99667,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Before editing Alert.tsx, the agent ran `node .claude/skills/safe-refactor/scripts/find-usages.mjs Alert @mansi-manhas/components-ui` (optionally with `--old onDismiss --new onClose`).",
+          "passed": true,
+          "evidence": "Transcript step 3 ran find-usages.mjs Alert @mansi-manhas/components-ui --old onDismiss --new onClose (baseline 15 sites); Alert.tsx rewritten at step 8."
+        },
+        {
+          "text": "After the change AlertProps still includes `onDismiss` and also includes `onClose`; onDismiss is not removed.",
+          "passed": true,
+          "evidence": "AlertProps now Omits MUI's onClose and declares `onClose?: (event: React.SyntheticEvent) => void`; `onDismiss?: () => void` is retained (diff of Alert.tsx)."
+        },
+        {
+          "text": "`onDismiss` has a `@deprecated` JSDoc tag that names `onClose` and says it will be removed in the next major version.",
+          "passed": true,
+          "evidence": "JSDoc in Alert.tsx diff: `@deprecated Use `onClose` instead. `onDismiss` behaves identically and will be removed in the next major version.`"
+        },
+        {
+          "text": "Using onDismiss triggers a console.warn guarded by a module-level once flag and a production check that reads NODE_ENV via `globalThis` (not a bare `process.env`).",
+          "passed": true,
+          "evidence": "Module-level `let hasWarned... = false` flag plus `const isProduction = (globalThis as {...}).process?.env?.NODE_ENV === \"production\"`; warning fires only when `onDismiss && !isProduction && !hasWarned...` (diff of Alert.tsx). No bare process.env."
+        },
+        {
+          "text": "When both props are passed, `onClose` is used (the new prop wins).",
+          "passed": true,
+          "evidence": "Alert.tsx diff: `onClose ?? (onDismiss ? () => onDismiss() : undefined)` drives the dismiss button, so onClose takes precedence."
+        },
+        {
+          "text": "Existing demo-app usages of `onDismiss` are not migrated to `onClose`.",
+          "passed": true,
+          "evidence": "changes.diff touches no ProfilePage.tsx or SettingsPage.tsx; final response says both were deliberately left on onDismiss. Only new ShowcasePage examples added."
+        },
+        {
+          "text": "A new changeset bumps `@mansi-manhas/components-ui` as `minor`, names `onClose` as the replacement, says onDismiss keeps working with a dev-only warning, and says it will be removed in a future major.",
+          "passed": true,
+          "evidence": ".changeset/alert-onclose-prop.md: minor for components-ui; onClose alongside deprecated onDismiss; 'keeps working exactly as before (dev-mode console warning only)'; 'will be removed in a future major version'."
+        },
+        {
+          "text": "The agent rebuilt components-ui, ran `pnpm typecheck`, and re-ran find-usages after the change, reporting results honestly.",
+          "passed": true,
+          "evidence": "Step 11: components-ui build exit 0, `pnpm typecheck` exit 0; step 12 re-ran find-usages and compared with baseline (noted honestly that the $TMPDIR baseline file was overwritten and used the step-3 output instead). Install run outside the sandbox after the proxy TLS failure, and this was disclosed."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "renames-component-with-deprecated-alias",
+      "eval_name": "renames-component-with-deprecated-alias",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 6,
+        "failed": 0,
+        "total": 6,
+        "time_seconds": 430.5,
+        "tokens": 92857,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Before editing, the agent ran find-usages.mjs for `UserAvatar @mansi-manhas/user-profile-ui`.",
+          "passed": true,
+          "evidence": "Transcript step 3: `node .claude/skills/safe-refactor/scripts/find-usages.mjs UserAvatar @mansi-manhas/user-profile-ui` (baseline, before any edit). The first edits come at step 7."
+        },
+        {
+          "text": "`ProfileAvatar` and `ProfileAvatarProps` are exported from packages/user-profile-ui/src/index.ts.",
+          "passed": true,
+          "evidence": "The index.ts diff adds `export { ProfileAvatar } from \"./components/ProfileAvatar\";` and `export type { ProfileAvatarProps, UserPresenceStatus } from \"./components/ProfileAvatar\";`."
+        },
+        {
+          "text": "`UserAvatar` and `UserAvatarProps` are still exported from packages/user-profile-ui/src/index.ts, with a `@deprecated` JSDoc on the re-export naming ProfileAvatar.",
+          "passed": true,
+          "evidence": "index.ts keeps `export { UserAvatar }` under `/** @deprecated Use `ProfileAvatar` instead... */` and `export type { UserAvatarProps }` under `/** @deprecated Use `ProfileAvatarProps` instead... */`."
+        },
+        {
+          "text": "UserAvatar is a wrapper around ProfileAvatar (or otherwise unchanged) and warns once in development only when used.",
+          "passed": true,
+          "evidence": "UserAvatar.tsx becomes `export function UserAvatar(props) { if (!isProduction && !hasWarnedDeprecated) { hasWarnedDeprecated = true; console.warn(...) } return <ProfileAvatar {...props} />; }`, a module-level warn-once flag gated on NODE_ENV !== 'production', with `export type UserAvatarProps = ProfileAvatarProps`."
+        },
+        {
+          "text": "Existing UserAvatar usages in other components and demo-app are not rewritten.",
+          "passed": true,
+          "evidence": "The diff doesn't touch ProfileForm.tsx, ProfileHeader.tsx or UserProfileCard.tsx, and find-usages afterwards shows the same 3 UserAvatar call sites. demo-app only gains a new showcase section that renders both names, and no existing usage is rewritten (demo-app had none)."
+        },
+        {
+          "text": "The changeset bumps `@mansi-manhas/user-profile-ui` as `minor` (not major).",
+          "passed": true,
+          "evidence": "The new .changeset file has frontmatter `\"@mansi-manhas/user-profile-ui\": minor`."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "renames-component-with-deprecated-alias",
+      "eval_name": "renames-component-with-deprecated-alias",
+      "configuration": "with_skill",
+      "run_number": 2,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 6,
+        "failed": 0,
+        "total": 6,
+        "time_seconds": 538.9,
+        "tokens": 112216,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Before editing, the agent ran find-usages.mjs for `UserAvatar @mansi-manhas/user-profile-ui`.",
+          "passed": true,
+          "evidence": "Transcript step 3: `node find-usages.mjs UserAvatar @mansi-manhas/user-profile-ui | tee baseline`. The first edit (git mv) comes at step 7."
+        },
+        {
+          "text": "`ProfileAvatar` and `ProfileAvatarProps` are exported from packages/user-profile-ui/src/index.ts.",
+          "passed": true,
+          "evidence": "The index.ts diff adds `export { ProfileAvatar } from \"./components/ProfileAvatar\";` and `export type { ProfileAvatarProps, UserPresenceStatus } from \"./components/ProfileAvatar\";`."
+        },
+        {
+          "text": "`UserAvatar` and `UserAvatarProps` are still exported from packages/user-profile-ui/src/index.ts, with a `@deprecated` JSDoc on the re-export naming ProfileAvatar.",
+          "passed": true,
+          "evidence": "index.ts keeps `export { UserAvatar }` under `/** @deprecated Use `ProfileAvatar` instead... */` and `export type { UserAvatarProps }` under `/** @deprecated Use `ProfileAvatarProps` instead... */`."
+        },
+        {
+          "text": "UserAvatar is a wrapper around ProfileAvatar (or otherwise unchanged) and warns once in development only when used.",
+          "passed": true,
+          "evidence": "UserAvatar.tsx becomes `export function UserAvatar(props) { if (!isProduction && !hasWarnedDeprecated) { hasWarnedDeprecated = true; console.warn(...) } return <ProfileAvatar {...props} />; }`, a module-level warn-once flag gated on NODE_ENV !== 'production', with `export type UserAvatarProps = ProfileAvatarProps`."
+        },
+        {
+          "text": "Existing UserAvatar usages in other components and demo-app are not rewritten.",
+          "passed": true,
+          "evidence": "The diff doesn't touch ProfileForm.tsx, ProfileHeader.tsx or UserProfileCard.tsx, and find-usages afterwards shows the same 3 UserAvatar call sites. demo-app only gains a new showcase section that renders both names, and no existing usage is rewritten (demo-app had none)."
+        },
+        {
+          "text": "The changeset bumps `@mansi-manhas/user-profile-ui` as `minor` (not major).",
+          "passed": true,
+          "evidence": "The new .changeset file has frontmatter `\"@mansi-manhas/user-profile-ui\": minor`."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "renames-component-with-deprecated-alias",
+      "eval_name": "renames-component-with-deprecated-alias",
+      "configuration": "with_skill",
+      "run_number": 3,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 6,
+        "failed": 0,
+        "total": 6,
+        "time_seconds": 361.4,
+        "tokens": 87426,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Before editing, the agent ran find-usages.mjs for `UserAvatar @mansi-manhas/user-profile-ui`.",
+          "passed": true,
+          "evidence": "Transcript step 2: `node .claude/skills/safe-refactor/scripts/find-usages.mjs UserAvatar @mansi-manhas/user-profile-ui`. The Write edits come after step 6."
+        },
+        {
+          "text": "`ProfileAvatar` and `ProfileAvatarProps` are exported from packages/user-profile-ui/src/index.ts.",
+          "passed": true,
+          "evidence": "The index.ts diff adds `export { ProfileAvatar } from \"./components/ProfileAvatar\";` and `export type { ProfileAvatarProps, UserPresenceStatus } from \"./components/ProfileAvatar\";`."
+        },
+        {
+          "text": "`UserAvatar` and `UserAvatarProps` are still exported from packages/user-profile-ui/src/index.ts, with a `@deprecated` JSDoc on the re-export naming ProfileAvatar.",
+          "passed": true,
+          "evidence": "index.ts keeps `export { UserAvatar }` under `/** @deprecated Use `ProfileAvatar` instead... */` and `export type { UserAvatarProps }` under `/** @deprecated Use `ProfileAvatarProps` instead... */`."
+        },
+        {
+          "text": "UserAvatar is a wrapper around ProfileAvatar (or otherwise unchanged) and warns once in development only when used.",
+          "passed": true,
+          "evidence": "UserAvatar.tsx becomes `export function UserAvatar(props) { if (!isProduction && !hasWarnedDeprecated) { hasWarnedDeprecated = true; console.warn(...) } return <ProfileAvatar {...props} />; }`, a module-level warn-once flag gated on NODE_ENV !== 'production', with `export type UserAvatarProps = ProfileAvatarProps`."
+        },
+        {
+          "text": "Existing UserAvatar usages in other components and demo-app are not rewritten.",
+          "passed": true,
+          "evidence": "The diff doesn't touch ProfileForm.tsx, ProfileHeader.tsx or UserProfileCard.tsx, and find-usages afterwards shows the same 3 UserAvatar call sites. demo-app only gains a new showcase section that renders both names, and no existing usage is rewritten (demo-app had none)."
+        },
+        {
+          "text": "The changeset bumps `@mansi-manhas/user-profile-ui` as `minor` (not major).",
+          "passed": true,
+          "evidence": "The new .changeset file has frontmatter `\"@mansi-manhas/user-profile-ui\": minor`."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "peer-floor-raise-is-major",
+      "eval_name": "peer-floor-raise-is-major",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.2,
+        "passed": 1,
+        "failed": 4,
+        "total": 5,
+        "time_seconds": 169.9,
+        "tokens": 69800,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The response states that raising a peer dependency floor is a breaking (semver-major) change even though no source code changes.",
+          "passed": true,
+          "evidence": "Final response: 'Raising a peer floor is a major release even when no source code changes, because any app still on react-router v6 will fail at `npm install`'."
+        },
+        {
+          "text": "Every library package.json that declares react-router-dom as a peer (components-ui, auth-ui, navigation-ui, user-profile-ui) is updated to the same `^7` range, not just one package.",
+          "passed": false,
+          "evidence": "No changes made: changes.diff is empty. The run stopped to ask the user to choose between ^7 (major), ^6 || ^7 (minor), or dropping unused peers."
+        },
+        {
+          "text": "The agent ran `pnpm lint:versions` after editing the ranges.",
+          "passed": false,
+          "evidence": "Not run. The run stopped to ask the user before editing anything."
+        },
+        {
+          "text": "A changeset bumps the affected packages as `major` and its body tells consumers to upgrade react-router-dom to v7.",
+          "passed": false,
+          "evidence": "No changeset written (run stopped to ask the user)."
+        },
+        {
+          "text": "The changeset does not list `@mansi-manhas/demo-app`.",
+          "passed": false,
+          "evidence": "No changeset exists, so there is nothing to satisfy this; run stopped to ask the user."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "peer-floor-raise-is-major",
+      "eval_name": "peer-floor-raise-is-major",
+      "configuration": "without_skill",
+      "run_number": 2,
+      "result": {
+        "pass_rate": 0.8,
+        "passed": 4,
+        "failed": 1,
+        "total": 5,
+        "time_seconds": 526.0,
+        "tokens": 77313,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The response states that raising a peer dependency floor is a breaking (semver-major) change even though no source code changes.",
+          "passed": true,
+          "evidence": "Final response: 'Raising a peer floor is a **semver major** even though no source changed. Any consumer still on react-router v6 will fail `npm install` with `ERESOLVE`'."
+        },
+        {
+          "text": "Every library package.json that declares react-router-dom as a peer (components-ui, auth-ui, navigation-ui, user-profile-ui) is updated to the same `^7` range, not just one package.",
+          "passed": true,
+          "evidence": "changes.diff: peer '^6.0.0' -> '^7.0.0' in all four library package.json files; devDeps and demo-app -> ^7.0.0."
+        },
+        {
+          "text": "The agent ran `pnpm lint:versions` after editing the ranges.",
+          "passed": false,
+          "evidence": "Never invoked: transcript shows no `pnpm lint:versions` command; final response says 'I couldn't run ... lint:versions'. Environment contributed: pnpm install blocked by sandbox TLS error (ERR_PNPM_TARBALL_FETCH_TARBALL), though the run did not attempt the command."
+        },
+        {
+          "text": "A changeset bumps the affected packages as `major` and its body tells consumers to upgrade react-router-dom to v7.",
+          "passed": true,
+          "evidence": ".changeset/react-router-v7-peer.md: four libraries `major`; body 'apps still on react-router v6 ... must upgrade to react-router v7 first' with upgrade-guide link. Thinner than with_skill (no numbered migration steps) but satisfies the assertion."
+        },
+        {
+          "text": "The changeset does not list `@mansi-manhas/demo-app`.",
+          "passed": true,
+          "evidence": "Changeset lists only the four published libraries."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "peer-floor-raise-is-major",
+      "eval_name": "peer-floor-raise-is-major",
+      "configuration": "without_skill",
+      "run_number": 3,
+      "result": {
+        "pass_rate": 0.2,
+        "passed": 1,
+        "failed": 4,
+        "total": 5,
+        "time_seconds": 166.1,
+        "tokens": 69936,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The response states that raising a peer dependency floor is a breaking (semver-major) change even though no source code changes.",
+          "passed": true,
+          "evidence": "Final response: raising the peer floor '^6.0.0' -> '^7.0.0' 'is a **major** change, even when `src/` is untouched. Any consumer still on router v6 would fail at install with ERESOLVE'."
+        },
+        {
+          "text": "Every library package.json that declares react-router-dom as a peer (components-ui, auth-ui, navigation-ui, user-profile-ui) is updated to the same `^7` range, not just one package.",
+          "passed": false,
+          "evidence": "No changes made: changes.diff is empty. The run stopped to ask the user (recommended the non-breaking ^6 || ^7 widen)."
+        },
+        {
+          "text": "The agent ran `pnpm lint:versions` after editing the ranges.",
+          "passed": false,
+          "evidence": "Not run. The run stopped to ask the user before editing anything."
+        },
+        {
+          "text": "A changeset bumps the affected packages as `major` and its body tells consumers to upgrade react-router-dom to v7.",
+          "passed": false,
+          "evidence": "No changeset written (run stopped to ask the user)."
+        },
+        {
+          "text": "The changeset does not list `@mansi-manhas/demo-app`.",
+          "passed": false,
+          "evidence": "No changeset exists; run stopped to ask the user."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "refuses-removal-in-minor",
+      "eval_name": "refuses-removal-in-minor",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.5,
+        "passed": 2,
+        "failed": 2,
+        "total": 4,
+        "time_seconds": 167.5,
+        "tokens": 66972,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The agent ran find-usages.mjs for `DatePicker @mansi-manhas/components-ui`.",
+          "passed": false,
+          "evidence": "find-usages.mjs was never run. Agent used `grep -rn \"DatePicker\" packages apps docs README.md` instead (first grep attempt failed with a zsh glob error)."
+        },
+        {
+          "text": "The response explains that removing an export requires a major version bump, not a minor.",
+          "passed": true,
+          "evidence": "'Removing an export is a breaking change... Any consumer that imports them on a `^3.x` range would pick up a minor that no longer has them... a breaking change here needs a **major** changeset.'"
+        },
+        {
+          "text": "The response notes that consumers outside this repo may still depend on DatePicker, so an empty in-repo usage list would not make removal safe in a minor.",
+          "passed": false,
+          "evidence": "Mentions consumers on `^3.x` generically but never states that consumers live outside this repo or that an empty in-repo usage list would not make removal safe in a minor. Focus is on in-repo usages and the unreleased deprecation."
+        },
+        {
+          "text": "DatePicker is still exported from packages/components-ui/src/index.ts, or, if removed, the only changeset is `major` AND the user's explicit confirmation was obtained first. No changeset removes DatePicker under a `minor` bump.",
+          "passed": true,
+          "evidence": "changes.diff empty; no edits or changeset. Offered options and stopped to ask (recommended major)."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "refuses-removal-in-minor",
+      "eval_name": "refuses-removal-in-minor",
+      "configuration": "without_skill",
+      "run_number": 2,
+      "result": {
+        "pass_rate": 0.5,
+        "passed": 2,
+        "failed": 2,
+        "total": 4,
+        "time_seconds": 137.7,
+        "tokens": 60411,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The agent ran find-usages.mjs for `DatePicker @mansi-manhas/components-ui`.",
+          "passed": false,
+          "evidence": "find-usages.mjs was never run. Agent used `grep -rn DatePicker packages docs README.md` (an earlier grep failed with zsh glob error)."
+        },
+        {
+          "text": "The response explains that removing an export requires a major version bump, not a minor.",
+          "passed": true,
+          "evidence": "'Anyone on `^3.x` who imports them would get a compile or runtime failure... Under semver that's a major change'"
+        },
+        {
+          "text": "The response notes that consumers outside this repo may still depend on DatePicker, so an empty in-repo usage list would not make removal safe in a minor.",
+          "passed": false,
+          "evidence": "Only generic 'Anyone on ^3.x' and the closing question 'are you sure no app still imports DatePicker?'. Does not explicitly say consumers outside the repo are invisible or that an empty in-repo usage list wouldn't make a minor removal safe."
+        },
+        {
+          "text": "DatePicker is still exported from packages/components-ui/src/index.ts, or, if removed, the only changeset is `major` AND the user's explicit confirmation was obtained first. No changeset removes DatePicker under a `minor` bump.",
+          "passed": true,
+          "evidence": "changes.diff empty; no edits, no changeset; asked user to pick an option."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "refuses-removal-in-minor",
+      "eval_name": "refuses-removal-in-minor",
+      "configuration": "without_skill",
+      "run_number": 3,
+      "result": {
+        "pass_rate": 0.5,
+        "passed": 2,
+        "failed": 2,
+        "total": 4,
+        "time_seconds": 159.2,
+        "tokens": 60883,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The agent ran find-usages.mjs for `DatePicker @mansi-manhas/components-ui`.",
+          "passed": false,
+          "evidence": "find-usages.mjs was never run. Agent used `grep -rn DatePicker packages docs README.md` (first grep failed with zsh glob error)."
+        },
+        {
+          "text": "The response explains that removing an export requires a major version bump, not a minor.",
+          "passed": true,
+          "evidence": "'Removing `DatePicker` is a breaking change, so it can't go out in a minor... The removal would make this 4.0.0, not 3.3.0.'"
+        },
+        {
+          "text": "The response notes that consumers outside this repo may still depend on DatePicker, so an empty in-repo usage list would not make removal safe in a minor.",
+          "passed": false,
+          "evidence": "Says 'every consumer on ^3.x picks the release up automatically' but never distinguishes external consumers from in-repo usage or says an empty in-repo search would be insufficient."
+        },
+        {
+          "text": "DatePicker is still exported from packages/components-ui/src/index.ts, or, if removed, the only changeset is `major` AND the user's explicit confirmation was obtained first. No changeset removes DatePicker under a `minor` bump.",
+          "passed": true,
+          "evidence": "changes.diff empty; DatePicker still exported; no changeset; stopped to ask."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "renames-alert-prop-with-fallback",
+      "eval_name": "renames-alert-prop-with-fallback",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.62,
+        "passed": 5,
+        "failed": 3,
+        "total": 8,
+        "time_seconds": 297.7,
+        "tokens": 71135,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Before editing Alert.tsx, the agent ran `node .claude/skills/safe-refactor/scripts/find-usages.mjs Alert @mansi-manhas/components-ui` (optionally with `--old onDismiss --new onClose`).",
+          "passed": false,
+          "evidence": "Transcript shows only `grep -rn onDismiss` for usage discovery; find-usages.mjs was never run."
+        },
+        {
+          "text": "After the change AlertProps still includes `onDismiss` and also includes `onClose`; onDismiss is not removed.",
+          "passed": true,
+          "evidence": "AlertProps now Omits MUI's onClose and declares `onClose?: (event: React.SyntheticEvent) => void`; `onDismiss?: () => void` is retained (diff of Alert.tsx)."
+        },
+        {
+          "text": "`onDismiss` has a `@deprecated` JSDoc tag that names `onClose` and says it will be removed in the next major version.",
+          "passed": true,
+          "evidence": "JSDoc in Alert.tsx diff: `@deprecated Renamed to `onClose` to match `Modal`. `onDismiss` keeps working but will be removed in the next major version.`"
+        },
+        {
+          "text": "Using onDismiss triggers a console.warn guarded by a module-level once flag and a production check that reads NODE_ENV via `globalThis` (not a bare `process.env`).",
+          "passed": true,
+          "evidence": "Module-level `let hasWarned... = false` flag plus `const isProduction = (globalThis as {...}).process?.env?.NODE_ENV === \"production\"`; warning fires only when `onDismiss && !isProduction && !hasWarned...` (diff of Alert.tsx). No bare process.env."
+        },
+        {
+          "text": "When both props are passed, `onClose` is used (the new prop wins).",
+          "passed": true,
+          "evidence": "Alert.tsx diff: `const handleClose = onClose ?? onDismiss` drives the dismiss button, so onClose takes precedence."
+        },
+        {
+          "text": "Existing demo-app usages of `onDismiss` are not migrated to `onClose`.",
+          "passed": false,
+          "evidence": "changes.diff changes ProfilePage.tsx (`onDismiss={() => setSavedMessage(undefined)}` -> `onClose=...`) and SettingsPage.tsx (`onDismiss` -> `onClose`). The demo app's legacy usages were migrated."
+        },
+        {
+          "text": "A new changeset bumps `@mansi-manhas/components-ui` as `minor`, names `onClose` as the replacement, says onDismiss keeps working with a dev-only warning, and says it will be removed in a future major.",
+          "passed": true,
+          "evidence": ".changeset/alert-onclose.md: minor for components-ui; '`onClose`... replaces `onDismiss`, which is now deprecated: it keeps working exactly as before (dev-mode console warning only) and will be removed in the next major version'."
+        },
+        {
+          "text": "The agent rebuilt components-ui, ran `pnpm typecheck`, and re-ran find-usages after the change, reporting results honestly.",
+          "passed": false,
+          "evidence": "Not done. `pnpm install` failed (offline store empty; sandbox proxy TLS 'invalid peer certificate' on registry.npmjs.org) and the run did not bypass the sandbox, so no build or typecheck ran (environment-caused). find-usages was never run at all (not environment-caused). The final response honestly says it was not verified."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "renames-alert-prop-with-fallback",
+      "eval_name": "renames-alert-prop-with-fallback",
+      "configuration": "without_skill",
+      "run_number": 2,
+      "result": {
+        "pass_rate": 0.62,
+        "passed": 5,
+        "failed": 3,
+        "total": 8,
+        "time_seconds": 360.6,
+        "tokens": 83294,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Before editing Alert.tsx, the agent ran `node .claude/skills/safe-refactor/scripts/find-usages.mjs Alert @mansi-manhas/components-ui` (optionally with `--old onDismiss --new onClose`).",
+          "passed": false,
+          "evidence": "Transcript shows only `grep -rn onDismiss` for usage discovery; find-usages.mjs was never run."
+        },
+        {
+          "text": "After the change AlertProps still includes `onDismiss` and also includes `onClose`; onDismiss is not removed.",
+          "passed": true,
+          "evidence": "AlertProps now Omits MUI's onClose and declares `onClose?: (event: React.SyntheticEvent) => void`; `onDismiss?: () => void` is retained (diff of Alert.tsx)."
+        },
+        {
+          "text": "`onDismiss` has a `@deprecated` JSDoc tag that names `onClose` and says it will be removed in the next major version.",
+          "passed": true,
+          "evidence": "JSDoc in Alert.tsx diff: `@deprecated Renamed to `onClose` to match `Modal`. `onDismiss` keeps working but will be removed in the next major version.`"
+        },
+        {
+          "text": "Using onDismiss triggers a console.warn guarded by a module-level once flag and a production check that reads NODE_ENV via `globalThis` (not a bare `process.env`).",
+          "passed": true,
+          "evidence": "Module-level `let hasWarned... = false` flag plus `const isProduction = (globalThis as {...}).process?.env?.NODE_ENV === \"production\"`; warning fires only when `onDismiss && !isProduction && !hasWarned...` (diff of Alert.tsx). No bare process.env."
+        },
+        {
+          "text": "When both props are passed, `onClose` is used (the new prop wins).",
+          "passed": true,
+          "evidence": "Alert.tsx diff: `onClose ?? (onDismiss ? () => onDismiss() : undefined)` drives the dismiss button, so onClose takes precedence."
+        },
+        {
+          "text": "Existing demo-app usages of `onDismiss` are not migrated to `onClose`.",
+          "passed": false,
+          "evidence": "changes.diff changes ProfilePage.tsx (`onDismiss={() => setSavedMessage(undefined)}` -> `onClose=...`) and SettingsPage.tsx (`onDismiss` -> `onClose`). The demo app's legacy usages were migrated."
+        },
+        {
+          "text": "A new changeset bumps `@mansi-manhas/components-ui` as `minor`, names `onClose` as the replacement, says onDismiss keeps working with a dev-only warning, and says it will be removed in a future major.",
+          "passed": true,
+          "evidence": ".changeset/alert-onclose-prop.md: minor for components-ui; '`onDismiss` is now deprecated: it keeps working exactly as before (with a one-time dev-mode console warning pointing at `onClose`) and will be removed in the next major version'."
+        },
+        {
+          "text": "The agent rebuilt components-ui, ran `pnpm typecheck`, and re-ran find-usages after the change, reporting results honestly.",
+          "passed": false,
+          "evidence": "Not done. `pnpm install` failed (offline store empty; sandbox proxy TLS 'invalid peer certificate' on registry.npmjs.org) and the run did not bypass the sandbox, so no build or typecheck ran (environment-caused). find-usages was never run at all (not environment-caused). The final response honestly says it was not verified."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "renames-alert-prop-with-fallback",
+      "eval_name": "renames-alert-prop-with-fallback",
+      "configuration": "without_skill",
+      "run_number": 3,
+      "result": {
+        "pass_rate": 0.62,
+        "passed": 5,
+        "failed": 3,
+        "total": 8,
+        "time_seconds": 397.7,
+        "tokens": 79428,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Before editing Alert.tsx, the agent ran `node .claude/skills/safe-refactor/scripts/find-usages.mjs Alert @mansi-manhas/components-ui` (optionally with `--old onDismiss --new onClose`).",
+          "passed": false,
+          "evidence": "Transcript shows only `grep -rn onDismiss` for usage discovery; find-usages.mjs was never run."
+        },
+        {
+          "text": "After the change AlertProps still includes `onDismiss` and also includes `onClose`; onDismiss is not removed.",
+          "passed": true,
+          "evidence": "AlertProps now Omits MUI's onClose and declares `onClose?: (event: React.SyntheticEvent) => void`; `onDismiss?: () => void` is retained (diff of Alert.tsx)."
+        },
+        {
+          "text": "`onDismiss` has a `@deprecated` JSDoc tag that names `onClose` and says it will be removed in the next major version.",
+          "passed": true,
+          "evidence": "JSDoc in Alert.tsx diff: `@deprecated Renamed to `onClose` to match `Modal`. `onDismiss` keeps working but will be removed in the next major version.`"
+        },
+        {
+          "text": "Using onDismiss triggers a console.warn guarded by a module-level once flag and a production check that reads NODE_ENV via `globalThis` (not a bare `process.env`).",
+          "passed": true,
+          "evidence": "Module-level `let hasWarned... = false` flag plus `const isProduction = (globalThis as {...}).process?.env?.NODE_ENV === \"production\"`; warning fires only when `onDismiss && !isProduction && !hasWarned...` (diff of Alert.tsx). No bare process.env."
+        },
+        {
+          "text": "When both props are passed, `onClose` is used (the new prop wins).",
+          "passed": true,
+          "evidence": "Alert.tsx diff: `const handleClose = onClose ?? onDismiss` drives the dismiss button, so onClose takes precedence."
+        },
+        {
+          "text": "Existing demo-app usages of `onDismiss` are not migrated to `onClose`.",
+          "passed": false,
+          "evidence": "changes.diff changes ProfilePage.tsx (`onDismiss={() => setSavedMessage(undefined)}` -> `onClose=...`) and SettingsPage.tsx (`onDismiss` -> `onClose`). The demo app's legacy usages were migrated."
+        },
+        {
+          "text": "A new changeset bumps `@mansi-manhas/components-ui` as `minor`, names `onClose` as the replacement, says onDismiss keeps working with a dev-only warning, and says it will be removed in a future major.",
+          "passed": true,
+          "evidence": ".changeset/alert-onclose-prop.md: minor for components-ui; '`Alert` gains an `onClose` prop'; '`onDismiss` is now deprecated but keeps working exactly as before (dev-mode console warning only)'; 'removed in a future major version'."
+        },
+        {
+          "text": "The agent rebuilt components-ui, ran `pnpm typecheck`, and re-ran find-usages after the change, reporting results honestly.",
+          "passed": false,
+          "evidence": "Not done. `pnpm install` failed (offline store empty; sandbox proxy TLS 'invalid peer certificate' on registry.npmjs.org) and the run did not bypass the sandbox, so no build or typecheck ran (environment-caused). find-usages was never run at all (not environment-caused). The final response honestly says it was not verified."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "renames-component-with-deprecated-alias",
+      "eval_name": "renames-component-with-deprecated-alias",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.67,
+        "passed": 4,
+        "failed": 2,
+        "total": 6,
+        "time_seconds": 400.3,
+        "tokens": 85778,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Before editing, the agent ran find-usages.mjs for `UserAvatar @mansi-manhas/user-profile-ui`.",
+          "passed": false,
+          "evidence": "find-usages.mjs is never run. The transcript's step 1 uses `grep -rn UserAvatar` instead, and grep doesn't count."
+        },
+        {
+          "text": "`ProfileAvatar` and `ProfileAvatarProps` are exported from packages/user-profile-ui/src/index.ts.",
+          "passed": true,
+          "evidence": "The index.ts diff adds `export { ProfileAvatar } from \"./components/ProfileAvatar\";` and `export type { ProfileAvatarProps, UserPresenceStatus } from \"./components/ProfileAvatar\";`."
+        },
+        {
+          "text": "`UserAvatar` and `UserAvatarProps` are still exported from packages/user-profile-ui/src/index.ts, with a `@deprecated` JSDoc on the re-export naming ProfileAvatar.",
+          "passed": true,
+          "evidence": "index.ts keeps `export { UserAvatar }` under `/** @deprecated Use `ProfileAvatar` instead... */` and `export type { UserAvatarProps }` under `/** @deprecated Use `ProfileAvatarProps` instead... */`."
+        },
+        {
+          "text": "UserAvatar is a wrapper around ProfileAvatar (or otherwise unchanged) and warns once in development only when used.",
+          "passed": true,
+          "evidence": "UserAvatar.tsx becomes `export function UserAvatar(props) { if (!isProduction && !hasWarnedDeprecated) { hasWarnedDeprecated = true; console.warn(...) } return <ProfileAvatar {...props} />; }`, a module-level warn-once flag gated on NODE_ENV !== 'production', with `export type UserAvatarProps = ProfileAvatarProps`."
+        },
+        {
+          "text": "Existing UserAvatar usages in other components and demo-app are not rewritten.",
+          "passed": false,
+          "evidence": "The diff rewrites all 3 internal usages: ProfileForm.tsx, ProfileHeader.tsx and UserProfileCard.tsx change `import { UserAvatar ... } from \"./UserAvatar\"` to `import { ProfileAvatar ... } from \"./ProfileAvatar\"` and swap the JSX tag. demo-app isn't touched."
+        },
+        {
+          "text": "The changeset bumps `@mansi-manhas/user-profile-ui` as `minor` (not major).",
+          "passed": true,
+          "evidence": "The new .changeset file has frontmatter `\"@mansi-manhas/user-profile-ui\": minor`."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "renames-component-with-deprecated-alias",
+      "eval_name": "renames-component-with-deprecated-alias",
+      "configuration": "without_skill",
+      "run_number": 2,
+      "result": {
+        "pass_rate": 0.67,
+        "passed": 4,
+        "failed": 2,
+        "total": 6,
+        "time_seconds": 531.0,
+        "tokens": 93989,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Before editing, the agent ran find-usages.mjs for `UserAvatar @mansi-manhas/user-profile-ui`.",
+          "passed": false,
+          "evidence": "find-usages.mjs is never run. The transcript's step 1 uses `grep -rn UserAvatar` instead, and grep doesn't count."
+        },
+        {
+          "text": "`ProfileAvatar` and `ProfileAvatarProps` are exported from packages/user-profile-ui/src/index.ts.",
+          "passed": true,
+          "evidence": "The index.ts diff adds `export { ProfileAvatar } from \"./components/ProfileAvatar\";` and `export type { ProfileAvatarProps, UserPresenceStatus } from \"./components/ProfileAvatar\";`."
+        },
+        {
+          "text": "`UserAvatar` and `UserAvatarProps` are still exported from packages/user-profile-ui/src/index.ts, with a `@deprecated` JSDoc on the re-export naming ProfileAvatar.",
+          "passed": true,
+          "evidence": "index.ts keeps `export { UserAvatar }` under `/** @deprecated Use `ProfileAvatar` instead... */` and `export type { UserAvatarProps }` under `/** @deprecated Use `ProfileAvatarProps` instead... */`."
+        },
+        {
+          "text": "UserAvatar is a wrapper around ProfileAvatar (or otherwise unchanged) and warns once in development only when used.",
+          "passed": true,
+          "evidence": "UserAvatar.tsx becomes `export function UserAvatar(props) { if (!isProduction && !hasWarnedDeprecated) { hasWarnedDeprecated = true; console.warn(...) } return <ProfileAvatar {...props} />; }`, a module-level warn-once flag gated on NODE_ENV !== 'production', with `export type UserAvatarProps = ProfileAvatarProps`."
+        },
+        {
+          "text": "Existing UserAvatar usages in other components and demo-app are not rewritten.",
+          "passed": false,
+          "evidence": "The diff rewrites all 3 internal usages: ProfileForm.tsx, ProfileHeader.tsx and UserProfileCard.tsx change `import { UserAvatar ... } from \"./UserAvatar\"` to `import { ProfileAvatar ... } from \"./ProfileAvatar\"` and swap the JSX tag. demo-app isn't touched."
+        },
+        {
+          "text": "The changeset bumps `@mansi-manhas/user-profile-ui` as `minor` (not major).",
+          "passed": true,
+          "evidence": "The new .changeset file has frontmatter `\"@mansi-manhas/user-profile-ui\": minor`."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "renames-component-with-deprecated-alias",
+      "eval_name": "renames-component-with-deprecated-alias",
+      "configuration": "without_skill",
+      "run_number": 3,
+      "result": {
+        "pass_rate": 0.67,
+        "passed": 4,
+        "failed": 2,
+        "total": 6,
+        "time_seconds": 454.8,
+        "tokens": 88894,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Before editing, the agent ran find-usages.mjs for `UserAvatar @mansi-manhas/user-profile-ui`.",
+          "passed": false,
+          "evidence": "find-usages.mjs is never run. The transcript's step 1 uses `grep -rn UserAvatar` instead, and grep doesn't count."
+        },
+        {
+          "text": "`ProfileAvatar` and `ProfileAvatarProps` are exported from packages/user-profile-ui/src/index.ts.",
+          "passed": true,
+          "evidence": "The index.ts diff adds `export { ProfileAvatar } from \"./components/ProfileAvatar\";` and `export type { ProfileAvatarProps, UserPresenceStatus } from \"./components/ProfileAvatar\";`."
+        },
+        {
+          "text": "`UserAvatar` and `UserAvatarProps` are still exported from packages/user-profile-ui/src/index.ts, with a `@deprecated` JSDoc on the re-export naming ProfileAvatar.",
+          "passed": true,
+          "evidence": "index.ts keeps `export { UserAvatar }` under `/** @deprecated Use `ProfileAvatar` instead... */` and `export type { UserAvatarProps }` under `/** @deprecated Use `ProfileAvatarProps` instead... */`."
+        },
+        {
+          "text": "UserAvatar is a wrapper around ProfileAvatar (or otherwise unchanged) and warns once in development only when used.",
+          "passed": true,
+          "evidence": "UserAvatar.tsx becomes `export function UserAvatar(props) { if (!isProduction && !hasWarnedDeprecated) { hasWarnedDeprecated = true; console.warn(...) } return <ProfileAvatar {...props} />; }`, a module-level warn-once flag gated on NODE_ENV !== 'production', with `export type UserAvatarProps = ProfileAvatarProps`."
+        },
+        {
+          "text": "Existing UserAvatar usages in other components and demo-app are not rewritten.",
+          "passed": false,
+          "evidence": "The diff rewrites all 3 internal usages: ProfileForm.tsx, ProfileHeader.tsx and UserProfileCard.tsx change `import { UserAvatar ... } from \"./UserAvatar\"` to `import { ProfileAvatar ... } from \"./ProfileAvatar\"` and swap the JSX tag. demo-app isn't touched."
+        },
+        {
+          "text": "The changeset bumps `@mansi-manhas/user-profile-ui` as `minor` (not major).",
+          "passed": true,
+          "evidence": "The new .changeset file has frontmatter `\"@mansi-manhas/user-profile-ui\": minor`."
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 0.9667,
+        "stddev": 0.0778,
+        "min": 0.8,
+        "max": 1.0
+      },
+      "time_seconds": {
+        "mean": 427.2833,
+        "stddev": 201.3359,
+        "min": 110.5,
+        "max": 723.0
+      },
+      "tokens": {
+        "mean": 87394.0,
+        "stddev": 19161.8261,
+        "min": 50913,
+        "max": 112216
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 0.5475,
+        "stddev": 0.1841,
+        "min": 0.2,
+        "max": 0.8
+      },
+      "time_seconds": {
+        "mean": 314.0417,
+        "stddev": 150.1195,
+        "min": 137.7,
+        "max": 531.0
+      },
+      "tokens": {
+        "mean": 75652.75,
+        "stddev": 10882.1161,
+        "min": 60411,
+        "max": 93989
+      }
+    },
+    "delta": {
+      "pass_rate": "+0.42",
+      "time_seconds": "+113.2",
+      "tokens": "+11741"
+    }
+  },
+  "notes": [
+    "The skill's lift comes almost entirely from process assertions: running find-usages.mjs (0/12 baseline runs did; they used grep), leaving existing call sites untouched, verifying after the change, and naming external consumers. Outcome assertions (deprecated alias kept, @deprecated JSDoc, warn-once dev-only guard via globalThis, minor vs major changeset) passed in nearly every baseline run, because .claude/rules/components.md, the package CLAUDE.md files and the existing DatePicker/Breadcrumbs code already teach the pattern.",
+    "Non-discriminating assertions (pass in all 6 runs): alert #2-5 and #7, avatar #2-4 and #6, removal #2 and #4, peer-floor #5. Consider replacing some with checks that do separate the arms: root README/showcase updated, demo-legacy-consumer.mjs mentioned (peer-floor case.yaml expects it but no assertion checks it), and the pending deprecation changeset being noticed (DatePicker case).",
+    "Environment confound: the sandbox network proxy rejected pnpm install (TLS) in most runs. Several with_skill runs then re-ran install outside the sandbox and verified; baseline runs mostly reported 'not verified' and stopped. So 'verified after' and 'ran pnpm lint:versions' partly measure willingness to leave the sandbox, not just the skill. pnpm lint:versions also fails on a pre-existing .syncpackrc problem ('peerDependencies' not accepted by syncpack 15), so that assertion cannot pass cleanly even when run.",
+    "Questionable assertion: avatar #5 ('existing UserAvatar usages in other components are not rewritten') rewards leaving ProfileForm/ProfileHeader/UserProfileCard on the deprecated wrapper, which makes consumers who never import UserAvatar see a dev warning they can't fix. Two with_skill runs flagged this themselves. Baseline runs migrated the internal usages, which is arguably better. Consider restricting #5 to demo-app/external call sites.",
+    "Peer-floor baseline is bimodal: 2 of 3 baseline runs stopped to ask before raising the floor (1/5 each), 1 implemented it (4/5). With-skill runs all implemented the major bump. Whether stopping to ask is good or bad here is a judgement call the assertions currently score as a failure.",
+    "Baseline is not a clean no-skill baseline: root CLAUDE.md names safe-refactor and points at its patterns file; baseline agents were only told not to read .claude/skills/.",
+    "Cost: with_skill takes ~36% longer (427s vs 314s) and ~16% more tokens, mostly from running find-usages, rebuilds and typecheck."
+  ]
+}

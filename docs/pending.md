@@ -123,3 +123,9 @@ flowchart LR
 
 - **Hosting:** keep it local only, or deploy the static build (e.g. GitHub Pages) as docs for consumers. The packages are private, so any hosted Storybook would need access control.
 - **Order:** set up Vitest first, then Storybook, so the addon decision can be made with both in place.
+
+---
+
+## Enhancements for eval runs
+
+- Fix the network access: let the sandbox reach registry.npmjs.org (via /sandbox), or pre-warm the pnpm store, so installs stop failing.

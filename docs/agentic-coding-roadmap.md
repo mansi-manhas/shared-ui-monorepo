@@ -71,7 +71,7 @@ How Claude learns your repo. Most of the quality you get comes from here.
   - frontmatter descriptions, which decide when the skill triggers
   - progressive disclosure through `references/` files
   - bundled scripts
-- [ ] **Measure your skills.**
+- [x] **Measure your skills.**
   - Use the `skill-creator` skill to write evals and tune trigger descriptions.
   - Use `/skill-doctor` to diagnose skills that don't fire.
 

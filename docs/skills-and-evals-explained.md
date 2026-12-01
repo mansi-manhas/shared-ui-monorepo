@@ -434,14 +434,16 @@ About 20 realistic queries, each labelled with whether the skill should fire:
 
 ```json
 [
-  {"query": "rename the onClose prop on AuthDialog to onDismiss, auth-ui is already published so dont break anyone", "should_trigger": true},
-  {"query": "we're dropping react 17 support, bump the peer floor to ^18.2 across all the libs", "should_trigger": true},
-  {"query": "retire the old DatePicker, CalendarField replaced it", "should_trigger": true},
-  {"query": "rename the `isOpenState` variable in Sidebar.tsx to `open`, its just internal", "should_trigger": false},
-  {"query": "add a Stepper component to components-ui", "should_trigger": false},
-  {"query": "fix the Breadcrumbs separator color in dark mode", "should_trigger": false}
+  {"query": "LoginForm takes `errorMessage` as a string but I want an `error` prop that accepts a ReactNode instead", "should_trigger": true},
+  {"query": "we're done supporting react-router 6, make v7 the minimum for all the libs", "should_trigger": true},
+  {"query": "Breadcrumbs still has both `items` and `trail`. Let's finally get rid of `items`", "should_trigger": true},
+  {"query": "rename the `isOpenState` local variable in Sidebar.tsx to `open`, it's purely internal", "should_trigger": false},
+  {"query": "add a Stepper component to components-ui for multi-step forms", "should_trigger": false},
+  {"query": "the Breadcrumbs separator renders the wrong grey in dark mode, can you fix it", "should_trigger": false}
 ]
 ```
+
+(An excerpt from `.claude/skills/safe-refactor/evals/trigger-evals.json`. The full sets are described in "Trigger evals" under "The evals in this repo".)
 
 How to make the set useful:
 
@@ -536,7 +538,7 @@ Notes for the skills in this repo:
 
 ## The evals in this repo
 
-Each of the four skills has output evals in its own `evals/` folder, 12 cases in total. They use the case-folder layout described in "What one eval looks like on disk", so `claude plugin eval` can run them. Trigger evals aren't written yet.
+Each of the four skills has output evals in its own `evals/` folder, 12 cases in total. They use the case-folder layout described in "What one eval looks like on disk", so `claude plugin eval` can run them. The three skills that can trigger on their own also have a trigger eval set; see "Trigger evals" below.
 
 ```
 .claude/skills/<skill>/evals/<case-name>/
@@ -580,3 +582,79 @@ claude plugin eval . --allow-tools Write,Edit,Bash --scaffold
 ```
 
 `--scaffold` runs each case's `place-files.sh`. Each case runs with and without the skill, and 3 times per arm by default, so the 12 cases across the four skills come to about 72 agent runs. They're all real runs: billed per token with `ANTHROPIC_API_KEY`, or counted against your plan's usage limits with `CLAUDE_CODE_OAUTH_TOKEN`.
+
+### Trigger evals
+
+Output evals check what a skill does *after* it's loaded. Trigger evals check whether it gets loaded at all. Each skill that can trigger on its own has one set, stored next to its case folders:
+
+| Skill | File | Should trigger | Should not trigger |
+| --- | --- | --- | --- |
+| `safe-refactor` | `.claude/skills/safe-refactor/evals/trigger-evals.json` | 11 | 11 |
+| `new-component` | `.claude/skills/new-component/evals/trigger-evals.json` | 10 | 10 |
+| `release-check` | `.claude/skills/release-check/evals/trigger-evals.json` | 11 | 9 |
+
+`release` has none, because it never triggers on its own. Prompts that sound like a release ("publish components-ui", "npm publish auth-ui") are negatives in `release-check`'s set, so the read-only check doesn't pick them up.
+
+How the sets were built:
+
+- **The negatives are near-misses at the edge of each description:** local variables and unexported helpers, fixing or restyling an existing component, demo-app-only changes, dev-dependency bumps, and requests that belong to a neighbouring skill. Each skill's set includes the other skills' typical prompts as negatives, because descriptions compete.
+- **Queries whose correct answer is debatable are left out.** "Fix the peer range mismatch syncpack found" and "publish components-ui now" could fairly run `release-check` first. Mixed labels would make the scores noisy, so neither is in the scored set.
+- **Exports that aren't components are negatives for `new-component`.** "Write a `useMediaQuery` hook" is labelled `should_trigger: false`, because the skill's steps (showcase section, README component rows) assume a component.
+- **The `react: "18.0.0"` peer in components-ui is a deliberate bad example.** Peers must be `^` ranges (`.syncpackrc`), so `release-check` should fail it. Its set includes "is anything off with our react peer dependency before we publish?" as a positive.
+
+The file is named `trigger-evals.json`, not `evals.json`. `claude plugin eval` only reads case folders (`**/case.yaml`, `prompt.md`), so it skips this file. skill-creator, however, treats `evals/evals.json` as its older output-eval format.
+
+#### How a trigger eval runs
+
+`claude plugin eval` doesn't run trigger evals. skill-creator's scripts do:
+
+- `scripts/run_eval.py` scores the current description against the set.
+- `scripts/run_loop.py` does the same, then proposes better descriptions and re-scores them (the tuning loop above).
+
+For each query, `run_eval.py`:
+
+1. Writes a temporary command file, `.claude/commands/<skill>-skill-<random id>.md`, containing only the description under test.
+2. Runs `claude -p "<query>"` in the project, with every other installed skill present, so neighbouring skills compete as they would in real use.
+3. Watches the stream for Claude's **first tool call**. If it's `Skill` or `Read` naming the temporary command, the query counts as triggered. Any other first move counts as not triggered: answering directly, grepping first, or picking a different skill.
+4. Deletes the temporary file.
+
+Each query runs 3 times (`--runs-per-query`). A should-trigger query passes if it triggers in at least half its runs (`--trigger-threshold 0.5`); a should-not-trigger query passes if it triggers in fewer than half. Each set is about 60 short `claude -p` runs, each capped at 30 seconds (`--timeout`).
+
+Two consequences for this repo:
+
+- **Run it without the real skill installed.** The real `safe-refactor` in `.claude/skills/` has the same description as the temporary copy. If Claude picks the real one, the run counts as a miss, so positives look worse than they are. Run from a throwaway worktree with the skill under test removed. The other skills stay in place.
+- **Run it from the repo, not from skill-creator's folder.** The script uses the nearest folder above the current directory that contains `.claude/` as the project root. Started from skill-creator's own folder, that resolves to your home directory. Put skill-creator on `PYTHONPATH` and run the script from the worktree.
+
+Scoring only (for example, after a neighbouring skill changed):
+
+```bash
+SC=<path to the skill-creator skill folder>     # the one containing scripts/run_eval.py
+REPO=$PWD                                       # this repo
+SKILL=safe-refactor                             # or new-component, release-check
+
+git worktree add ../trigger-evals-wt HEAD
+cd ../trigger-evals-wt
+rm -rf .claude/skills/$SKILL                    # only in the worktree
+
+PYTHONPATH=$SC python3 -m scripts.run_eval \
+  --eval-set   $REPO/.claude/skills/$SKILL/evals/trigger-evals.json \
+  --skill-path $REPO/.claude/skills/$SKILL \
+  --model claude-opus-5-5 \
+  --runs-per-query 3 --verbose > $REPO/$SKILL-triggers.json
+```
+
+The JSON on stdout has a `trigger_rate` and `pass` per query plus a `summary` (passed/total). With `--verbose`, progress and the final `Results: N/M passed` go to stderr.
+
+Tuning the description: same setup, with `run_loop.py`:
+
+```bash
+PYTHONPATH=$SC python3 -m scripts.run_loop \
+  --eval-set   $REPO/.claude/skills/$SKILL/evals/trigger-evals.json \
+  --skill-path $REPO/.claude/skills/$SKILL \
+  --model claude-opus-5-5 \
+  --max-iterations 5 --results-dir $TMPDIR/trigger-runs --verbose
+```
+
+It holds out 40% of the set (`--holdout 0.4`), writes `results.json` and `report.html` for each run under `--results-dir`, and prints a `best_description` chosen by held-out score. It doesn't edit `SKILL.md`. Copy the description in yourself, then re-run the neighbouring skills' sets. Remove the worktree when you're done (`git worktree remove ../trigger-evals-wt`). Don't commit the result files, for the same reason as `evals/results/`.
+
+Use the model your team actually runs, because triggering changes between models. The CI workflow runs output evals only.

@@ -1,0 +1,23 @@
+[
+  {"query": "add a Stepper to components-ui for multi-step forms, with horizontal and vertical layouts", "should_trigger": true},
+  {"query": "we need a Skeleton loader in components-ui with rect/circle/text variants", "should_trigger": true},
+  {"query": "auth-ui is missing a two-factor code entry: 6 boxes that auto-advance and support paste. build it", "should_trigger": true},
+  {"query": "could you make a Pagination thing for navigation-ui", "should_trigger": true},
+  {"query": "user-profile-ui should have an ActivityFeed showing a user's recent actions with timestamps", "should_trigger": true},
+  {"query": "new Chip component in components-ui, deletable, with an optional avatar", "should_trigger": true},
+  {"query": "I want a ConfirmDialog in components-ui built on top of Modal, with confirm/cancel buttons", "should_trigger": true},
+  {"query": "add a Footer to navigation-ui to go with the Navbar, with link columns and a copyright line", "should_trigger": true},
+  {"query": "componets-ui needs a Switch toggle, can u add one", "should_trigger": true},
+  {"query": "make a CommandPalette (cmd-k search) for navigation-ui and export it from the package", "should_trigger": true},
+
+  {"query": "add a SelectV2 component to components-ui that does multi-select. once it's in we'll drop the old Select", "should_trigger": false},
+  {"query": "restyle Card in components-ui to have softer shadows and more rounded corners", "should_trigger": false},
+  {"query": "Tooltip doesn't show up on disabled Buttons, fix it", "should_trigger": false},
+  {"query": "add a `loading` state to SignupForm that disables the submit button", "should_trigger": false},
+  {"query": "add a Divider section to the demo-app showcase page so we can see it in the gallery", "should_trigger": false},
+  {"query": "build me a settings page in demo-app using AccountSettings and ProfileForm", "should_trigger": false},
+  {"query": "split ProfileForm into ProfileForm and ContactForm, consumers already use ProfileForm", "should_trigger": false},
+  {"query": "write a `useMediaQuery` hook in components-ui and export it", "should_trigger": false},
+  {"query": "does the Divider I just added need a changeset before we release?", "should_trigger": false},
+  {"query": "create a new package `forms-ui` in the monorepo next to components-ui", "should_trigger": false}
+]

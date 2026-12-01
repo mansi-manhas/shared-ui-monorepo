@@ -30,3 +30,7 @@ coverage/
 
 # Vite cache
 .vite/
+
+# Local pnpm store / agent worktrees
+.pnpm-store/
+.claude/worktrees/

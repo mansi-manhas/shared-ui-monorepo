@@ -2,7 +2,7 @@
 
 A pnpm monorepo of React 18 + MUI v5 UI libraries, published privately to GitHub Packages under the `@mansi-manhas` scope. Dependency graph: `components-ui` ← `auth-ui`, `navigation-ui`, `user-profile-ui` ← `demo-app` (private, never published). Internal deps use `workspace:*`. Each package has its own CLAUDE.md.
 
-The repo also backs a talk on safe refactoring. Read `docs/demo-safe-refactoring.md` before changing Breadcrumbs, Sidebar/NavigationPanel, DatePicker/CalendarField, or any peer range.
+The repo also demonstrates safe refactoring patterns. Read `docs/demo-safe-refactoring.md` before changing Breadcrumbs, Sidebar/NavigationPanel, DatePicker/CalendarField, or any peer range.
 
 ## Commands
 

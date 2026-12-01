@@ -41,7 +41,7 @@ The root `pnpm test` script is still a placeholder that exits 1. This is the agr
 
 ### TDD: characterization-first, not strict TDD
 
-Strict TDD on thin MUI wrappers mostly re-tests MUI. The approach that fits this repo and the safe-refactoring talk is to write tests that lock in current behaviour before a deprecation or rename, then refactor while they stay green. Use real test-first only for new logic, such as validation rules or the `trail` "Home" injection.
+Strict TDD on thin MUI wrappers mostly re-tests MUI. The approach that fits this repo and its safe-refactoring patterns is to write tests that lock in current behaviour before a deprecation or rename, then refactor while they stay green. Use real test-first only for new logic, such as validation rules or the `trail` "Home" injection.
 
 ### Open decisions
 
@@ -76,7 +76,7 @@ Storybook doesn't replace demo-app. They do different jobs:
 
 ### Stories, in priority order
 
-1. **The deprecation pairs, side by side:** Breadcrumbs `items` vs `trail`, DatePicker vs CalendarField, Sidebar vs NavigationPanel. This doubles as a visual aid for the safe-refactoring talk.
+1. **The deprecation pairs, side by side:** Breadcrumbs `items` vs `trail`, DatePicker vs CalendarField, Sidebar vs NavigationPanel. This doubles as a visual aid for the safe-refactoring patterns.
 2. **`components-ui` primitives** with `label` / `helperText` / `errorMessage` states. Add `@storybook/addon-a11y` to flag broken `aria-describedby` wiring.
 3. **Composite components** from `auth-ui`, `navigation-ui` and `user-profile-ui`.
 

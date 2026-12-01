@@ -116,7 +116,7 @@ A component rename never reads `packaging.md`. A peer bump does.
 
 ### The `references/` convention
 
-The pointers above lead to files *outside* the skill folder (`docs/`, `.claude/rules/`). That suits this repo, because the talk and other tooling use those files too. When the material belongs only to the skill, the convention is to put it in a `references/` folder inside the skill, so the skill is self-contained and can be copied into another repo as one folder:
+The pointers above lead to files *outside* the skill folder (`docs/`, `.claude/rules/`). That suits this repo, because other tooling uses those files too. When the material belongs only to the skill, the convention is to put it in a `references/` folder inside the skill, so the skill is self-contained and can be copied into another repo as one folder:
 
 ```
 safe-refactor/

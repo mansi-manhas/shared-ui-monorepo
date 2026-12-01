@@ -19,7 +19,7 @@ node .claude/skills/safe-refactor/scripts/find-usages.mjs Breadcrumbs @mansi-man
 
 It reports importing files (aliased imports included), re-exports, every JSX call site, and the affected packages. Save the output: it's the baseline, and every listed call site must still compile after your change. Remember that the real consumers are outside this repo too, so an empty list never makes removal safe in a minor.
 
-`scripts/find-breadcrumbs-usage.mjs` is the talk's hard-coded version of this. Leave it alone.
+`scripts/find-breadcrumbs-usage.mjs` is a hard-coded, Breadcrumbs-only version of this. Leave it alone.
 
 ## 2. Pick the pattern
 
@@ -69,7 +69,7 @@ Read `NODE_ENV` through `globalThis`, because `process` may not exist in consume
 
 ## 6. Show it
 
-Add the old and new versions side by side in `packages/demo-app/src/pages/ShowcasePage.tsx`. Don't migrate existing showcase or page usages of deprecated APIs: the demo app is the in-repo legacy consumer, and it's there on purpose for the talk. Mark the old entry deprecated in the package README and the root `README.md` "Components" table (`⚠️ **Deprecated.** Use ...`).
+Add the old and new versions side by side in `packages/demo-app/src/pages/ShowcasePage.tsx`. Don't migrate existing showcase or page usages of deprecated APIs: the demo app is the in-repo legacy consumer, and it's there on purpose to demonstrate the patterns. Mark the old entry deprecated in the package README and the root `README.md` "Components" table (`⚠️ **Deprecated.** Use ...`).
 
 ## 7. Pattern 4: peer floor raise
 

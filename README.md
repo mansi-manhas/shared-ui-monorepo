@@ -6,7 +6,7 @@ This is a demo repo. It shows how one **monorepo** can hold several **UI librari
 - They are published privately to GitHub Packages under the `@mansi-manhas` scope.
 - A Vite **demo app** in the same repo uses all of them, so you can see every component running.
 
-The repo also backs the talk **"Safe Refactoring: The Cost of Change at Scale."** Some components show, in working code, how to replace an API without breaking the apps that use it. See [Safe refactoring patterns](#safe-refactoring-patterns).
+It also demonstrates safe refactoring: some components show, in working code, how to replace an API without breaking the apps that use it. See [Safe refactoring patterns](#safe-refactoring-patterns).
 
 ### Why teams build a repo like this
 
@@ -331,7 +331,7 @@ Releases use [Changesets](https://github.com/changesets/changesets). Every chang
 │   ├── user-profile-ui/   # profile components
 │   └── demo-app/          # Vite host app that showcases the libraries and tests real consumer usage (private)
 ├── scripts/               # audit, publish-verify and legacy-consumer scripts
-├── docs/                  # talk walkthrough, command reference, open issues
+├── docs/                  # safe-refactoring walkthrough, command reference, open issues
 ├── .changeset/            # pending changesets
 ├── .syncpackrc            # rules for matching peer ranges
 └── tsconfig.base.json     # shared TypeScript config

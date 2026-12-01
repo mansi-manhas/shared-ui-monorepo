@@ -1,7 +1,6 @@
 # Demo: Safe Refactoring — Four Kinds of Breaking Change
 
-This is the demo for the talk "Safe Refactoring: The Cost of Change at Scale."
-It shows four patterns:
+This demo shows four safe-refactoring patterns:
 
 1. **Small change (rename a prop).** Fix it inside the same component. No new
    component name.
@@ -232,7 +231,7 @@ justifies starting the removal clock.
 
 ## Pattern 3 — deprecate the whole component (`DatePicker` → `CalendarField`)
 
-This is the pattern the talk is named for. `Breadcrumbs` could add a second
+This is the central pattern. `Breadcrumbs` could add a second
 prop because the new behavior fit the same component. `DatePicker` can't.
 It's a bare native `<input type="date">` that is older than the package's
 shared field styling. It has no error state and no helper text, and it is
@@ -305,7 +304,7 @@ to delete.
 ## Pattern 4 — the breaking change hiding in `package.json`
 
 Patterns 1–3 are about code: a prop, a component, an export name. This one
-is about what the talk opens with — React 17→18, MUI v4→v5, react-router
+is about upgrades like React 17→18, MUI v4→v5, react-router
 v5→v6. **None of the library's code has to change for this to break
 consumers.** Every package here declares a `peerDependencies` floor:
 

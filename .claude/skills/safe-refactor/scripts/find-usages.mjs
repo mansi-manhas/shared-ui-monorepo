@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Lists every consumer of a published component across packages/*/src.
-// Generalised from scripts/find-breadcrumbs-usage.mjs (keep that one: the talk uses it).
+// Generalised from scripts/find-breadcrumbs-usage.mjs (keep that one: navigation-ui's docs reference it).
 //
 // Usage:
 //   node .claude/skills/safe-refactor/scripts/find-usages.mjs <Component> <package> [--old <prop>] [--new <prop>]

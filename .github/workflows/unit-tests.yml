@@ -1,9 +1,9 @@
-name: Test
+name: Unit Tests
 
 # Runs the Vitest suites of the four published libraries, plus typecheck
 # (which also checks the test files, since they live in src/).
 #
-# Shows up on every pull request as the "Test / test" check. To make it
+# Shows up on every pull request as the "Unit Tests / Vitest + typecheck" check. To make it
 # required before merging, add it under Settings → Branches → branch
 # protection rule for main → "Require status checks to pass".
 
@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: test-${{ github.ref }}
+  group: unit-tests-${{ github.ref }}
   cancel-in-progress: true
 
 # Read-only: this job only installs, builds and tests.
@@ -23,7 +23,8 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  vitest:
+    name: Vitest + typecheck
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -46,7 +47,7 @@ jobs:
 
       # Builds every library first, so the domain packages test against a
       # fresh components-ui dist/, then runs each package's `test` script.
-      - name: Test
+      - name: Vitest
         run: pnpm test
 
       - name: Typecheck

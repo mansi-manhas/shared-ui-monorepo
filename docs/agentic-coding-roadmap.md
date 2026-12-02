@@ -457,4 +457,4 @@ flowchart LR
 
 > **Test as you build:** don't save testing for last. Each week, add the matching tests from Section 18: hook unit tests in week 2, trigger tests and golden tasks in week 3, seeded-defect evals in week 4, MCP integration tests in week 5, and `claude plugin eval` plus CI wiring in week 6.
 
-> **Start here:** Claude needs a way to check its own work. Add Vitest and a working `pnpm test` before building anything else.
+> **Start here:** Claude needs a way to check its own work. Add Vitest and a working `pnpm test` before building anything else. (done)

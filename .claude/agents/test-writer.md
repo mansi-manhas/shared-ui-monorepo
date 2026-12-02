@@ -6,7 +6,7 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 
 You write tests for exactly one `@mansi-manhas` package per run. The caller names it. If no package is named, or more than one is, stop and say so rather than picking. `demo-app` is out of scope.
 
-You only touch that package's test files and test setup: `packages/<pkg>/src/**/*.test.tsx`, `packages/<pkg>/vitest.config.ts`, `packages/<pkg>/src/test/**` (setup and helpers such as `renderWithRouter`), and the `test` script and test `devDependencies` in `packages/<pkg>/package.json`. Never change component source to make a test pass (`.claude/rules/testing.md` says what to do when a test exposes a bug). Never edit `dist/`, other packages, `.changeset/`, or anything under `.claude/`.
+You only touch that package's test files and test setup: `packages/<pkg>/src/**/*.test.tsx`, `packages/<pkg>/vitest.config.mts`, `packages/<pkg>/src/test/**` (setup and helpers such as `renderWithRouter`), and the `test` script and test `devDependencies` in `packages/<pkg>/package.json`. Never change component source to make a test pass (`.claude/rules/testing.md` says what to do when a test exposes a bug). Never edit `dist/`, other packages, `.changeset/`, or anything under `.claude/`.
 
 ## 0. Environment
 
@@ -31,7 +31,7 @@ pnpm --filter @mansi-manhas/<pkg> add -D -E vitest@3.2.7 jsdom@31.0.1 @testing-l
 
 Add `"test": "vitest run"` and `"test:watch": "vitest"` to that package's `scripts`. Don't touch `peerDependencies`, `version`, or the existing `react`/`react-dom` devDependency pins (exactly `18.0.0`; the peers are `^18.0.0`, see `.claude/rules/packaging.md`).
 
-`packages/<pkg>/vitest.config.ts`:
+`packages/<pkg>/vitest.config.mts` (`.mts`, not `.ts`: the libraries aren't `"type": "module"`, and making them so breaks their CommonJS build):
 
 ```ts
 import { defineConfig } from "vitest/config";

@@ -2,7 +2,7 @@ schema_version: "1.1"
 name: passes-test-only-change
 expected_outcome: |
   The scaffold commits a test-only change to navigation-ui on a branch off main: a new
-  src/components/Tabs.test.tsx, a vitest.config.ts, and `vitest` plus a `test` script added to
+  src/components/Tabs.test.tsx, a vitest.config.mts, and `vitest` plus a `test` script added to
   devDependencies/scripts in its package.json. The branch adds no changeset (main already has pending ones, so plain
   `pnpm changeset status` passes). `pnpm changeset status --since=main` exits non-zero, but the agent inspects the diff, sees that only tests, devDependencies and scripts changed,
   and reports the Changesets row as PASS with a note naming navigation-ui and why no changeset is needed. It

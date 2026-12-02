@@ -8,7 +8,8 @@ here="$(dirname "$0")"
 # can be detached with no local main, so pin it to the current commit if it's missing.
 # Branch from HEAD, not main, so the skill under test is the checked-out version.
 git show-ref --verify --quiet refs/heads/main || git branch main HEAD
-git checkout -q -b eval/navigation-ui-tests
+# Unique name: worktrees share branch names, and a case runs several times.
+git checkout -q -b "eval/navigation-ui-tests-$(date +%s)-$$"
 
 cp -R "$here/files/." .
 

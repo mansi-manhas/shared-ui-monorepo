@@ -64,4 +64,5 @@ Reuse the names that already exist in the repo before you invent new ones:
 
 ## After editing
 
+- If the package has Vitest set up, add or update the component's `<Name>.test.tsx` per `.claude/rules/testing.md`. If it doesn't, don't set it up as part of this change.
 - Add a changeset: **minor** for new or deprecated props and components, **major** for removals or renamed props without a fallback.

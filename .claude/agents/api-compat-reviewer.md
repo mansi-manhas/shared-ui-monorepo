@@ -38,7 +38,7 @@ Use the bump table in `.claude/rules/changesets.md`. In particular:
 - A new required field on an exported item type that consumers construct (`XItem`), or an existing field made required.
 - A changed default value that alters behavior for callers who don't pass the prop.
 - A component that used to forward a ref no longer does, or now renders a different root element.
-- A peer dependency floor raised (`^5.0.0` → `^5.10.0`, or `react` `18.0.0` → anything else), a peer added, or `exports` entries removed.
+- A peer dependency floor raised (`^5.0.0` → `^5.10.0`, or `react` `^18.0.0` → `^18.3.0`; widening a range without raising its floor, like `18.0.0` → `^18.0.0`, is not breaking), a peer added, or `exports` entries removed.
 
 **Minor**
 - New export, new optional prop, a union widened, a new optional field on an item type.

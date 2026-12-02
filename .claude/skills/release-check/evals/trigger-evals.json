@@ -17,7 +17,7 @@
   {"query": "npm publish auth-ui, I need the fix out now", "should_trigger": false},
   {"query": "why does `pnpm typecheck` fail in demo-app after I changed Navbar?", "should_trigger": false},
   {"query": "set up a GitHub Action that publishes the libraries on merge to main", "should_trigger": false},
-  {"query": "what does a `react: 18.0.0` peer range mean for apps that install components-ui?", "should_trigger": false},
+  {"query": "what does a `react: ^18.0.0` peer range mean for apps that install components-ui?", "should_trigger": false},
   {"query": "add a Stepper component to components-ui and a changeset for it", "should_trigger": false},
   {"query": "set components-ui's version to 1.3.0 in its package.json by hand", "should_trigger": false}
 ]

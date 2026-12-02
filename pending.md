@@ -166,3 +166,24 @@ Side effects of a full `Agent` deny:
 
 - Skills that fan out to subagents won't work: `/code-review` at max level and `deep-research`. `/code-review ultra` runs in the cloud, so it may still work.
 - The `web-fetch` agent gets blocked too. In some sessions that's Claude's only way to read a web page. To keep it, deny only specific types (`Agent(Explore)`, `Agent(general-purpose)`, `Agent(Plan)`) instead of all of `Agent`.
+
+---
+
+## `"type": "module"` for the published libraries (tried, reverted)
+
+Root and `demo-app` are already `"type": "module"`. The four libraries aren't, so tsup emits CJS as `dist/index.js` and ESM as `dist/index.mjs`.
+
+### What adding it changes
+
+- tsup's output names flip: ESM becomes `dist/index.js` + `index.d.ts`, and CJS becomes `dist/index.cjs` + `index.d.cts`. So `main`/`module`/`exports` must change in the same edit, with nested `import`/`require` conditions, each with its own `types`. A `patch` changeset is enough for that part.
+- **Blocker: it breaks the CJS build.** In a `type: module` package, esbuild switches the CJS output to Node-style interop: `__toESM(require(x), 1)` in place of `__toESM(require(x))`. Every default import from a CJS dependency that sets `__esModule` then resolves to the whole module object, not its `default`. That covers `import Button from "@mui/material/Button"` and `import styled from "@emotion/styled"`, about 110 imports across the four packages. `require('@mansi-manhas/components-ui')` throws `import_styled.default.span is not a function`.
+- `pnpm test`, `pnpm typecheck`, `publish:verify` and `syncpack` all stayed green, because none of them load the CJS build. The only way to catch it is a smoke test: `node -e "require('@mansi-manhas/components-ui')"` from a package directory.
+- Unrelated, and already failing before the change: a native Node ESM `import()` of the built packages fails with `ERR_UNSUPPORTED_DIR_IMPORT` on `@mui/material/Stack` (MUI v5's per-component directory imports). Bundlers (Vite, webpack) aren't affected.
+
+### Options if this is picked up again
+
+1. **ESM-only:** tsup `format: ["esm"]` and no `require` entry in `exports`. Breaks `require`/Jest consumers, so it needs a **major** changeset with migration notes.
+2. **Keep both formats with a workaround:** a nested `package.json` marking `src/` as `commonjs` for esbuild, or an esbuild plugin. Fragile across tsup/esbuild upgrades, and it undercuts the point of `type: module`.
+3. **Named imports from `@mui/material`:** avoids the interop issue but violates the per-component MUI import rule in `.claude/rules/components.md`.
+
+Whichever option is chosen, add a CJS `require` smoke test (CI or `publish:verify`) so this can't regress silently.

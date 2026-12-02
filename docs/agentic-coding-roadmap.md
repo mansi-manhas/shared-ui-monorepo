@@ -86,7 +86,7 @@ Define them in `.claude/agents/`.
   - It helps with isolated context and parallel fan-out.
   - It hurts because it starts cold and costs more.
   - Also learn the `model` and `tools` frontmatter, forks vs. fresh agents, and `isolation: worktree` for parallel edits.
-- [ ] **Exercise:** have three subagents add tests to three packages in parallel worktrees, then merge.
+- [x] **Exercise:** have three subagents add tests to three packages in parallel worktrees, then merge.
 
 ## 4. Hooks (deterministic guardrails)
 
@@ -125,7 +125,7 @@ sequenceDiagram
 ## 5. Permissions, safety and modes
 
 - [ ] Learn **plan mode, auto mode, and the sandbox** (`/sandbox`).
-- [ ] Set allow/deny rules in `.claude/settings.json`.
+- [x] Set allow/deny rules in `.claude/settings.json`.
 - [ ] Run `/fewer-permission-prompts` to build an allowlist from your real usage.
 - [ ] Set up **Claude Approvals** (`.claude/approvals.yml`): policy for which PRs need a human review, e.g. anything touching `publishConfig` or the release workflow.
 - [ ] Know what never goes to an agent, like `.env` and PATs. The PAT issue in `docs/pending.md` is a real example.

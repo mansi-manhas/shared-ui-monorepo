@@ -30,7 +30,7 @@ Don't snapshot-test MUI output, don't assert on MUI class names or emotion style
 
 ## How to write them
 
-- One file per component, next to it: `src/components/<Name>.test.tsx`.
+- One file per component, in a `test/` folder beside it: `src/components/test/<Name>.test.tsx` (imports the component from `../<Name>`, helpers from `../../test/`).
 - Import vitest functions explicitly (`import { describe, it, expect, vi } from "vitest"`); `globals` is off.
 - Query by role and accessible name first (`getByRole("button", { name: "Close dialog" })`), then `getByLabelText`, then `getByText`. Use `getByTestId` only as a last resort.
 - Use `userEvent.setup()` rather than `fireEvent`.
@@ -42,7 +42,7 @@ Don't snapshot-test MUI output, don't assert on MUI class names or emotion style
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Button } from "./Button";
+import { Button } from "../Button";
 
 describe("Button", () => {
   it("calls onClick when activated with the keyboard", async () => {

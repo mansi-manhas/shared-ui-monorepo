@@ -46,7 +46,7 @@ If the new component replaces an existing one, stop: that's a deprecation, so us
 
 ## 7. Test and verify
 
-If the package has Vitest set up (a `vitest` devDependency and a `test` script in `packages/<pkg>/package.json`), add `packages/<pkg>/src/components/<Name>.test.tsx` following `.claude/rules/testing.md`, and run `pnpm --filter @mansi-manhas/<pkg> test`. If it doesn't, don't set Vitest up here: say the package has no tests yet and that the `test-writer` subagent can add them.
+If the package has Vitest set up (a `vitest` devDependency and a `test` script in `packages/<pkg>/package.json`), add `packages/<pkg>/src/components/test/<Name>.test.tsx` following `.claude/rules/testing.md`, and run `pnpm --filter @mansi-manhas/<pkg> test`. If it doesn't, don't set Vitest up here: say the package has no tests yet and that the `test-writer` subagent can add them.
 
 ```bash
 pnpm --filter @mansi-manhas/<pkg> build

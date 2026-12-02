@@ -30,7 +30,7 @@ pnpm --filter @mansi-manhas/<pkg> test          # one package's tests (vitest ru
 pnpm --filter @mansi-manhas/<pkg> test:watch    # vitest in watch mode
 ```
 
-The four published libraries have Vitest + React Testing Library tests (`src/components/<Name>.test.tsx`, rules in `.claude/rules/testing.md`). `demo-app` has no tests. There is no ESLint. Use `pnpm test`, `pnpm typecheck` and the demo app to verify changes.
+The four published libraries have Vitest + React Testing Library tests (`src/components/test/<Name>.test.tsx`, rules in `.claude/rules/testing.md`). `demo-app` has no tests. There is no ESLint. Use `pnpm test`, `pnpm typecheck` and the demo app to verify changes.
 
 ## Consumers read `dist/`, not source
 

@@ -62,6 +62,9 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
+          # DEBUG ONLY: prints the full Claude session (including the real error) to the
+          # Actions log. Remove once the review runs successfully.
+          show_full_output: true
           claude_args: |
             --max-turns 40
             --allowedTools "Read,Grep,Glob,Write(.claude-review.json),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git rev-parse:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh api:*)"

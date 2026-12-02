@@ -66,7 +66,7 @@ flowchart TD
     end
 
     subgraph peers["Peer dependencies (installed by the consumer)"]
-        react["react / react-dom<br/>18.0.0 (exact)"]
+        react["react / react-dom ^18"]
         mui["@mui/material ^5<br/>@emotion/react ^11<br/>@emotion/styled ^11"]
         router["react-router-dom ^6"]
     end
@@ -196,7 +196,7 @@ import { Breadcrumbs } from "@mansi-manhas/navigation-ui";
 <Breadcrumbs trail={[{ title: "Settings" }]} />;
 ```
 
-The app that uses these packages must install the peer dependencies: `react@18.0.0`, `react-dom@18.0.0`, `@mui/material@^5`, `@emotion/react@^11`, `@emotion/styled@^11` and `react-router-dom@^6`.
+The app that uses these packages must install the peer dependencies: `react@^18`, `react-dom@^18`, `@mui/material@^5`, `@emotion/react@^11`, `@emotion/styled@^11` and `react-router-dom@^6`.
 
 To install from GitHub Packages, add this line to your `.npmrc`:
 

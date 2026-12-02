@@ -1,4 +1,12 @@
 {
+  "versionGroups": [
+    {
+      "label": "Peer ranges must match across libraries (compared only with other peers, not devDependencies)",
+      "packages": ["**"],
+      "dependencies": ["**"],
+      "dependencyTypes": ["peer"]
+    }
+  ],
   "semverGroups": [
     {
       "packages": ["**"],
@@ -10,7 +18,7 @@
         "@emotion/styled",
         "react-router-dom"
       ],
-      "dependencyTypes": ["peerDependencies"],
+      "dependencyTypes": ["peer"],
       "range": "^"
     }
   ]

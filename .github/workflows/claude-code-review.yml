@@ -63,9 +63,11 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           claude_args: |
             --max-turns 40
-            --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(gh api:*),mcp__github_inline_comment__create_inline_comment"
+            --allowedTools "Read,Grep,Glob,Write(.claude-review.json),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git rev-parse:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh api:*)"
           prompt: |
             REPO: ${{ github.repository }}
+            OWNER: ${{ github.repository_owner }}
+            NAME: ${{ github.event.repository.name }}
             PR NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
             TRIGGER: ${{ github.event_name }}
             REQUEST FROM COMMENT (empty on automatic runs): ${{ github.event.comment.body }}
@@ -77,16 +79,20 @@ jobs:
 
             ## Step 1: decide which pass this is
 
-            Read the existing review comments first:
-              gh pr view <PR> --comments
+            Read the earlier reviews and line comments first:
+              gh api repos/<REPO>/pulls/<PR>/reviews --paginate
               gh api repos/<REPO>/pulls/<PR>/comments --paginate
-            - First pass (no earlier review from github-actions[bot] / Claude): review the full diff
+            Your own earlier reviews and comments are the ones by user.login "github-actions[bot]".
+            - First pass (no earlier review by github-actions[bot]): review the full diff
               (`gh pr diff <PR>`).
-            - Second pass (an earlier Claude review exists, or the comment asks to re-review):
-              1. For every earlier finding, check the current code and classify it as
-                 Fixed, Not fixed, or No longer applicable. Don't re-post findings that are fixed.
-              2. Review the commits pushed since the earlier review
-                 (`gh pr view <PR> --json commits`, then `git diff <old-sha>..HEAD`) for new issues.
+            - Second pass (an earlier review by github-actions[bot] exists, or the comment asks
+              for a re-review):
+              1. For every earlier line comment of yours that isn't already resolved, check the
+                 current code and classify it as Fixed, Not fixed or No longer applicable.
+                 Reply in that comment's thread (you'll do this in Step 4). Never post a fixed
+                 finding again as a new comment.
+              2. Review the commits pushed since your last review (its `commit_id` from the
+                 reviews API) with `git diff <that-sha>..HEAD`, looking for new issues.
             - If the comment asks something specific (e.g. "@claude check the a11y of Sidebar"),
               focus on that and answer it.
 
@@ -181,14 +187,84 @@ jobs:
               rules above don't cover, and don't praise or restate the code.
             - Label each finding: **Blocking** (bug, breaking change, missing changeset, wrong bump,
               packaging/peer error, a11y regression), **Should fix**, or **Nit**.
-            - Post each finding on its line with mcp__github_inline_comment__create_inline_comment:
-              what is wrong, why it matters (cite the rule file), and a concrete fix or suggestion block.
-            - Then post ONE summary comment with `gh pr comment <PR> --body "..."`:
+            Post every finding as a line comment inside ONE pull request review, the way a
+            human reviewer does. Don't post findings as plain PR comments. Do not use
+            `gh pr comment` or `gh pr review`.
+
+            A. Second pass only: reply to your earlier threads before you submit the
+               new review.
+
+               1. List the PR's review threads:
+                    gh api graphql -f owner=<OWNER> -f repo=<NAME> -F pr=<PR> -f query='
+                      query($owner:String!,$repo:String!,$pr:Int!){
+                        repository(owner:$owner,name:$repo){
+                          pullRequest(number:$pr){
+                            reviewThreads(first:100){
+                              nodes{
+                                id isResolved isOutdated path line originalLine
+                                comments(first:20){ nodes{ databaseId author{ login } body } }
+                              }
+                            }
+                          }
+                        }
+                      }'
+                  Only handle threads that are unresolved and whose FIRST comment's author login
+                  is "github-actions" (the bot's GraphQL login). Leave threads started by humans
+                  alone, even if they look fixed.
+
+               2. For each of those threads, read the current code at `path`. If `isOutdated` is
+                  true, the line moved or changed, so find the code by its content rather than
+                  by line number. Decide:
+                  - Fixed: the problem the comment described is gone from the code.
+                  - No longer applicable: the code was removed or rewritten, so the comment no
+                    longer applies.
+                  - Still present: the problem is still there, including half-done fixes.
+
+               3. Reply in the thread, using the first comment's databaseId:
+                    gh api repos/<REPO>/pulls/<PR>/comments/<databaseId>/replies -f body="..."
+                  Use "✅ Fixed in <short-sha>.", "➖ No longer applicable: <why>." or
+                  "❌ Still present: <one line why>."
+                  Don't resolve any thread; the PR author does that. Don't post Still present
+                  findings again as new comments, because their thread already tracks them.
+
+            B. Write the review to .claude-review.json with the Write tool, in this shape:
+               {
+                 "commit_id": "<output of git rev-parse HEAD>",
+                 "event": "COMMENT",
+                 "body": "<summary, see below>",
+                 "comments": [
+                   { "path": "packages/x/src/components/Y.tsx", "line": 42, "side": "RIGHT",
+                     "body": "**Blocking**: <what is wrong>\n\n<why, citing the rule file>\n\n```suggestion\n<fixed line(s)>\n```" },
+                   { "path": "...", "start_line": 10, "start_side": "RIGHT", "line": 14, "side": "RIGHT", "body": "..." }
+                 ]
+               }
+               - Each finding becomes its own entry in `comments`, anchored to the exact line, or
+                 a start_line..line range, that it refers to. `line` is the line number in the
+                 PR's version of the file (the RIGHT side). Use side "LEFT" only for a deleted line.
+               - A comment can only sit on a line that appears in the diff, either added or
+                 context inside a hunk. If a finding concerns a line outside the diff, such as
+                 a missing tsup `external` or a missing changeset, anchor it to the nearest
+                 changed line it relates to. If there is no such line, put it in the review body
+                 under "Findings outside the diff".
+               - Use a ```suggestion block only when the replacement is exact and complete for
+                 those lines.
+               - Always use "event": "COMMENT", never REQUEST_CHANGES or APPROVE. The bot can't
+                 dismiss or approve its own reviews later, so a REQUEST_CHANGES review would
+                 block the PR for good. Put the verdict in the body instead.
+
+            C. Submit it:
+                 gh api repos/<REPO>/pulls/<PR>/reviews --method POST --input .claude-review.json
+               If GitHub answers 422 because a line isn't in the diff, move that comment into
+               the body under "Findings outside the diff" and submit again. Don't drop it.
+
+            The review body is a summary only, because the details live on the lines:
                 ## Claude review (first pass | second pass)
                 **Verdict:** Ready to merge | Changes requested
-                - On a second pass, a table of earlier findings with status Fixed / Not fixed /
-                  No longer applicable.
-                - Counts of new Blocking / Should fix / Nit findings, one line each.
-                - Changeset check: present and correct / missing / not needed (and why).
-                - Finish with: "Push fixes and comment `@claude review again` for another pass."
-            - If there is nothing to report, post only the summary saying so.
+                - Second pass only: earlier findings, N fixed / N no longer applicable / N still present.
+                - New findings: N Blocking, N Should fix, N Nit.
+                - Changeset: present and correct / missing / wrong bump / not needed (and why).
+                - Findings outside the diff (only if any).
+                - If the trigger comment asked a question, the answer.
+                - Last line: "Push fixes and comment `@claude review again` for another pass."
+            If there are no findings, still submit the review with an empty `comments` array and
+            a body that says so.

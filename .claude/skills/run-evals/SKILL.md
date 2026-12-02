@@ -43,15 +43,17 @@ Every eval run, and every test or command that belongs to it, happens inside a w
 
    ```bash
    cd .claude/worktrees/eval-<skill> && claude plugin eval .claude/skills/<skill> \
-     --scaffold --trust-plugin --allow-tools Bash Write Edit -j 3 --no-publish \
+     --scaffold --trust-plugin --allow-tools Bash Write Edit -j 3 --no-publish --runs 1 \
      --json "$PWD/.claude/skills/<skill>/evals/results/run-<n>.json"
    ```
 
-   Pass the target as a relative path inside the worktree, not the main checkout's path. Otherwise the eval reads the main checkout's skill and writes its results there. Add `--case <glob>`, `--runs 1` or `--ablation none` to cut cost when the user asks for a quick check. Each run is a full agent session on the user's own usage limit.
+   Pass the target as a relative path inside the worktree, not the main checkout's path. Otherwise the eval reads the main checkout's skill and writes its results there.
+
+   **Always pass `--runs 1`** (one run per case and arm) unless the user explicitly asks for more runs, e.g. "3 runs" or "check variance". Without it, the CLI defaults to 3 runs per case, which triples the cost and the hit on the user's usage limit. Add `--case <glob>` or `--ablation none` to cut cost further when the user asks for a quick check.
 
 5. **Check the run is valid before reporting scores.** In the JSON, count runs with a non-empty `error`. API errors (rate or usage limits, auth) score 0 without grading. If any occurred, report how many and the error text, and offer a re-run. Don't present those scores as the skill's performance. Look for scaffold failures too: a run whose working directory had no `packages/` is invalid.
 
-6. **Report** per case: pass rate with the skill, without it, and the delta. Name the failing graders. Give the report path in the worktree (`evals/results/<timestamp>/report.html`).
+6. **Report** per case: score with the skill, without it, and the delta. With one run per case these are single samples, so say so and don't read small deltas as real differences. Name the failing graders. Give the report path in the worktree (`evals/results/<timestamp>/report.html`).
 
 ## Rules
 

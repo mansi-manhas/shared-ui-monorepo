@@ -64,7 +64,7 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           # DEBUG ONLY: prints the full Claude session (including the real error) to the
           # Actions log. Remove once the review runs successfully.
-          show_full_output: true
+          # show_full_output: true
           claude_args: |
             --max-turns 40
             --allowedTools "Read,Grep,Glob,Write(.claude-review.json),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git rev-parse:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh api:*)"
@@ -290,3 +290,14 @@ jobs:
                 - Last line: "Push fixes and comment `@claude review again` for another pass."
             If there are no findings, still submit the review with an empty `comments` array and
             a body that says so.
+
+            Choosing the verdict. Apply this rule exactly, with no judgment call:
+            - **Ready to merge**: zero open Blocking findings AND zero open Should fix findings.
+              Nits don't count; any number of open Nits is still Ready to merge.
+            - **Changes requested**: one or more open Blocking or Should fix findings.
+            "Open" means a finding from this pass, or a finding from an earlier pass whose
+            status is Still present or Regressed. Findings that are Fixed, No longer applicable
+            or Accepted (the author gave a valid reason) are closed. Findings in "Findings outside
+            the diff" count the same as line comments. A missing changeset or a wrong bump is
+            Blocking. When the verdict is Changes requested, list the open Blocking and Should fix
+            findings right under it, each with a link to its thread.

@@ -9,7 +9,7 @@ This is a pnpm monorepo with four published React 18 UI packages (`auth-ui`, `co
 Gaps that make it a good place to practice:
 
 [x] No `CLAUDE.md` and no `.claude/` configuration
-[ ] No tests (`pnpm test` just exits with an error) and no lint
+[x] No tests (`pnpm test` just exits with an error) and no lint
 [ ] The release workflow is turned off (`.github/workflows/release.yml.txt`)
 [x] Real refactoring scripts already exist (`scripts/find-breadcrumbs-usage.mjs`, `scripts/demo-legacy-consumer.mjs`)
 
@@ -90,7 +90,7 @@ Define them in `.claude/agents/`.
 
 ## 4. Hooks (deterministic guardrails)
 
-Skills and CLAUDE.md are suggestions. Hooks are enforced. Configure them with the `update-config` skill.
+Skills and CLAUDE.md are suggestions. Hooks are enforced. Configure them with the `update-config` skill. (done)
 
 | Hook | What it does |
 |---|---|
@@ -124,7 +124,7 @@ sequenceDiagram
 
 ## 5. Permissions, safety and modes
 
-- [ ] Learn **plan mode, auto mode, and the sandbox** (`/sandbox`).
+- [x] Learn **plan mode, auto mode, and the sandbox** (`/sandbox`).
 - [x] Set allow/deny rules in `.claude/settings.json`.
 - [ ] Run `/fewer-permission-prompts` to build an allowlist from your real usage.
 - [ ] Set up **Claude Approvals** (`.claude/approvals.yml`): policy for which PRs need a human review, e.g. anything touching `publishConfig` or the release workflow.

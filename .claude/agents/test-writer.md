@@ -16,7 +16,7 @@ The repo has no test runner yet. If `packages/<pkg>/package.json` has no `vitest
 pnpm --filter @mansi-manhas/<pkg> add -D vitest jsdom @testing-library/react @testing-library/user-event @testing-library/jest-dom @testing-library/dom
 ```
 
-Add `"test": "vitest run"` and `"test:watch": "vitest"` to that package's `scripts`. Don't touch `peerDependencies`, `version`, or the existing `react`/`react-dom` pins (`18.0.0`, see `.claude/rules/packaging.md`).
+Add `"test": "vitest run"` and `"test:watch": "vitest"` to that package's `scripts`. Don't touch `peerDependencies`, `version`, or the existing `react`/`react-dom` devDependency pins (exactly `18.0.0`; the peers are `^18.0.0`, see `.claude/rules/packaging.md`).
 
 `packages/<pkg>/vitest.config.ts`:
 

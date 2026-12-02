@@ -75,8 +75,8 @@ Current floors in every library:
 ```json
 "peerDependencies": {
   "@mui/material": "^5.0.0",
-  "react": "18.0.0",
-  "react-dom": "18.0.0",
+  "react": "^18.0.0",
+  "react-dom": "^18.0.0",
   "react-router-dom": "^6.0.0"
 }
 ```

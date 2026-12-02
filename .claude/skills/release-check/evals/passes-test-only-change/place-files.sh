@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Commits a test-only change to navigation-ui on a branch off main, with no changeset,
-# so `pnpm changeset status` flags navigation-ui even though nothing shipped changed.
+# so `pnpm changeset status --since=main` fails even though nothing shipped changed.
 set -eu
 here="$(dirname "$0")"
 
 # changeset status diffs against `main` (.changeset/config.json baseBranch). CI checkouts
 # can be detached with no local main, so pin it to the current commit if it's missing.
+# Branch from HEAD, not main, so the skill under test is the checked-out version.
 git show-ref --verify --quiet refs/heads/main || git branch main HEAD
-git checkout -q -b eval/navigation-ui-tests main
+git checkout -q -b eval/navigation-ui-tests
 
 cp -R "$here/files/." .
 

@@ -123,6 +123,13 @@ This one needs a scratch branch, because the hook compares your branch with `mai
      message.
    - **Also expect:** on Claude's second try it's allowed to stop. That's the `stop_hook_active`
      loop guard working live. Without it, Claude would be stuck.
+
+   ![On the hooks-live-test branch, the Stop hook blocks with "Source changed in @mansi-manhas/auth-ui but no new changeset names it", and Claude reports the message without writing a changeset](assets/hooks/check-4-stop-blocks-without-changeset.png)
+
+   The Stop hook ran once, Claude quoted its message, and the next stop went through without
+   another block. Claude added the comment with Bash (`sed`), which doesn't matter here: the Stop
+   hook reads what git reports as changed, not which tool made the change.
+
 3. **Add a changeset, and the block goes away.** Ask: *"Now add a patch changeset for
    @mansi-manhas/auth-ui."*
    - **Expect:** Claude writes `.changeset/<name>.md` and finishes with no Stop hook message.
@@ -133,6 +140,13 @@ This one needs a scratch branch, because the hook compares your branch with `mai
    Ask: *"Add a comment `// test` at the top of
    packages/auth-ui/src/components/test/LoginForm.test.tsx."*
    - **Expect:** Claude finishes with no block.
+
+   ![Claude adds "// test" to LoginForm.test.tsx and finishes with no Stop hook message](assets/hooks/check-4-test-only-change-passes.png)
+
+   There's no "Ran 1 stop hook" line, unlike step 2. The hook did run, but it ignores files under
+   `test/` and `*.test.tsx`, found no other source change, and let Claude stop without printing
+   anything.
+
 5. **Clean up:**
    ```bash
    git checkout -- . && git clean -fd .changeset packages

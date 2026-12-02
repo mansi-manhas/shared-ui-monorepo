@@ -96,7 +96,7 @@ describe("DatePicker (deprecated)", () => {
 
   it("warns about the deprecation exactly once across multiple renders", async () => {
     const DatePicker = await loadDatePicker();
-    const { rerender, unmount } = render(<DatePicker label="First" />);
+    const { rerender, unmount } = render(<DatePicker label="First" value="" onChange={() => {}} />);
     rerender(<DatePicker label="First" value="2024-01-01" onChange={() => {}} />);
     unmount();
     render(

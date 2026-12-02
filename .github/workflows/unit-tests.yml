@@ -1,7 +1,7 @@
 name: Unit Tests
 
-# Runs the Vitest suites of the four published libraries, plus typecheck
-# (which also checks the test files, since they live in src/).
+# Runs the Claude Code hook tests, the Vitest suites of the four published
+# libraries, and typecheck (which also checks the test files, since they live in src/).
 #
 # Shows up on every pull request as the "Unit Tests / Vitest + typecheck" check. To make it
 # required before merging, add it under Settings → Branches → branch
@@ -44,6 +44,11 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # Unit tests for the Claude Code hooks in .claude/hooks (node:test, no build
+      # needed). Runs first because it is fast and independent of the libraries.
+      - name: Hook tests
+        run: pnpm test:hooks
 
       # Builds every library first, so the domain packages test against a
       # fresh components-ui dist/, then runs each package's `test` script.

@@ -10,7 +10,8 @@
     "build": "pnpm -r run build",
     "typecheck": "pnpm -r run build && pnpm -r run typecheck",
     "dev:demo": "pnpm --filter @mansi-manhas/demo-app dev",
-    "publish:verify": "node scripts/verify-tarball-deps.mjs"
+    "publish:verify": "node scripts/verify-tarball-deps.mjs",
+    "test:hooks": "node --test \"scripts/hooks-test/*.test.mjs\""
   },
   "devDependencies": {
     "@changesets/changelog-github": "^1.0.0",

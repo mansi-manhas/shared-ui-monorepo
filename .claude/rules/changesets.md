@@ -9,7 +9,7 @@ paths:
 ## Writing a changeset
 
 - Create one with `pnpm changeset`, or write `.changeset/<kebab-case-summary>.md` by hand in the same format (front-matter mapping each package name to a bump type, then a markdown body). Use a descriptive filename like `breadcrumbs-trail-prop.md`, not a random one.
-- List every published package whose shipped code or `package.json` changed. Domain packages pick up a `components-ui` bump automatically (`updateInternalDependencies: "patch"` in `config.json`). Only list them yourself if their own code changed.
+- List every published package whose shipped code or published `package.json` fields changed (`dependencies`, `peerDependencies`, `exports`, `main`/`module`/`types`, `files`). Changes that only touch tests, `devDependencies` or scripts don't need a changeset. Domain packages pick up a `components-ui` bump automatically (`updateInternalDependencies: "patch"` in `config.json`). Only list them yourself if their own code changed.
 
 ## Choosing the bump
 

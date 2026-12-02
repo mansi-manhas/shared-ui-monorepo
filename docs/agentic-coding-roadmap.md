@@ -79,10 +79,10 @@ How Claude learns your repo. Most of the quality you get comes from here.
 
 Define them in `.claude/agents/`.
 
-- [ ] **`api-compat-reviewer`**: read-only tools. It diffs the exported types of each package against the last release and flags breaking changes. Good for learning tool restriction.
-- [ ] **`a11y-auditor`**: reviews components for ARIA and keyboard handling.
-- [ ] **`test-writer`**: writes Vitest and Testing Library tests, one package at a time.
-- [ ] **Learn when a subagent helps and when it hurts.**
+- [x] **`api-compat-reviewer`**: read-only tools. It diffs the exported types of each package against the last release and flags breaking changes. Good for learning tool restriction.
+- [x] **`a11y-auditor`**: reviews components for ARIA and keyboard handling.
+- [x] **`test-writer`**: writes Vitest and Testing Library tests, one package at a time.
+- [x] **Learn when a subagent helps and when it hurts.**
   - It helps with isolated context and parallel fan-out.
   - It hurts because it starts cold and costs more.
   - Also learn the `model` and `tools` frontmatter, forks vs. fresh agents, and `isolation: worktree` for parallel edits.

@@ -24,7 +24,13 @@ pnpm lint:versions                              # syncpack: peer dependency rang
 pnpm run publish:verify                         # packs each publishable package and fails if any workspace: range survived
 ```
 
-The repo has no test runner and no ESLint. The root `pnpm test` script is a placeholder that exits 1. Use `pnpm typecheck` and the demo app to verify changes.
+```bash
+pnpm test                                       # builds all libraries, then runs every package's Vitest suite
+pnpm --filter @mansi-manhas/<pkg> test          # one package's tests (vitest run); build components-ui first for domain packages
+pnpm --filter @mansi-manhas/<pkg> test:watch    # vitest in watch mode
+```
+
+The four published libraries have Vitest + React Testing Library tests (`src/components/<Name>.test.tsx`, rules in `.claude/rules/testing.md`). `demo-app` has no tests. There is no ESLint. Use `pnpm test`, `pnpm typecheck` and the demo app to verify changes.
 
 ## Consumers read `dist/`, not source
 

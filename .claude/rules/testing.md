@@ -3,7 +3,7 @@ paths:
   - "packages/*/src/**/*.test.ts"
   - "packages/*/src/**/*.test.tsx"
   - "packages/*/src/test/**"
-  - "packages/*/vitest.config.ts"
+  - "packages/*/vitest.config.mts"
 ---
 
 # Testing rules

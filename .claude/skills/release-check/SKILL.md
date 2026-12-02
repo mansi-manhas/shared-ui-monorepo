@@ -31,7 +31,7 @@ pnpm changeset status --since=main   # counts only changesets added on this bran
 
 It exits non-zero when packages changed since `main` and the branch adds no changeset. On `main` itself there's no diff, so skip it there; the plain command lists the pending changesets.
 
-If `--since=main` exits non-zero, check what actually changed in each changed package (`git diff --name-only main...HEAD -- packages/<pkg>/`, and `git diff main...HEAD -- packages/<pkg>/package.json` for that file). If the only changes are test files (`*.test.ts(x)`, `src/test/`, `vitest.config.ts`) or `devDependencies`/`scripts` in `package.json`, nothing shipped changed and no changeset is needed (see `.claude/rules/changesets.md`). Report check 4 as PASS with a note naming the package and why. Any change to other source files or to published `package.json` fields (`dependencies`, `peerDependencies`, `exports`, `main`/`module`/`types`, `files`) still needs a changeset, so that stays FAIL.
+If `--since=main` exits non-zero, check what actually changed in each changed package (`git diff --name-only main...HEAD -- packages/<pkg>/`, and `git diff main...HEAD -- packages/<pkg>/package.json` for that file). If the only changes are test files (`*.test.ts(x)`, `src/test/`, `vitest.config.mts`) or `devDependencies`/`scripts` in `package.json`, nothing shipped changed and no changeset is needed (see `.claude/rules/changesets.md`). Report check 4 as PASS with a note naming the package and why. Any change to other source files or to published `package.json` fields (`dependencies`, `peerDependencies`, `exports`, `main`/`module`/`types`, `files`) still needs a changeset, so that stays FAIL.
 
 Also compare by hand:
 

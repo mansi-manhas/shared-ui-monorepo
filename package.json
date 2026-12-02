@@ -5,7 +5,7 @@
   "main": "index.js",
   "private": true,
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "pnpm -r --filter=!@mansi-manhas/demo-app run build && pnpm -r --if-present run test",
     "lint:versions": "syncpack lint",
     "build": "pnpm -r run build",
     "typecheck": "pnpm -r run build && pnpm -r run typecheck",

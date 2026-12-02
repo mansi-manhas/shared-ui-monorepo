@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent, { PointerEventsCheckLevel } from "@testing-library/user-event";
 import { ProfileForm } from "./ProfileForm";
 
@@ -24,6 +24,9 @@ describe("ProfileForm", () => {
   });
 
   afterEach(() => {
+    // Unmount first: the form revokes its blob preview on unmount, so the stub must
+    // still be in place. Vitest runs this hook before the global cleanup in setup.ts.
+    cleanup();
     URL.createObjectURL = originalCreate;
     URL.revokeObjectURL = originalRevoke;
   });

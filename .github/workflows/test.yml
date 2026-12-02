@@ -1,0 +1,53 @@
+name: Test
+
+# Runs the Vitest suites of the four published libraries, plus typecheck
+# (which also checks the test files, since they live in src/).
+#
+# Shows up on every pull request as the "Test / test" check. To make it
+# required before merging, add it under Settings → Branches → branch
+# protection rule for main → "Require status checks to pass".
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+# Read-only: this job only installs, builds and tests.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Reads the pnpm version from "packageManager" in the root package.json.
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      # Node 22+ is required by @testing-library/jest-dom 7.
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Builds every library first, so the domain packages test against a
+      # fresh components-ui dist/, then runs each package's `test` script.
+      - name: Test
+        run: pnpm test
+
+      - name: Typecheck
+        run: pnpm typecheck

@@ -5,8 +5,9 @@ name: Claude code review
 # - Automatically when a PR is opened, reopened or marked ready for review
 #   (draft PRs are skipped until they are marked ready).
 # - On demand when someone with write access comments "@claude" on the PR,
-#   e.g. "@claude review again" after pushing fixes. That second pass checks
-#   whether the earlier findings were fixed and reviews the new commits.
+#   e.g. "@claude review again" after pushing fixes. Every pass after the first
+#   (2nd, 3rd, ...) checks whether all earlier findings were fixed and reviews
+#   the commits pushed since the previous pass.
 #
 # Credential: CLAUDE_CODE_OAUTH_TOKEN repository secret (from `claude setup-token`).
 # Runs count against the Claude plan's usage limits; there is no per-token bill.
@@ -83,16 +84,21 @@ jobs:
               gh api repos/<REPO>/pulls/<PR>/reviews --paginate
               gh api repos/<REPO>/pulls/<PR>/comments --paginate
             Your own earlier reviews and comments are the ones by user.login "github-actions[bot]".
+            The pass number is the number of earlier reviews by github-actions[bot], plus 1.
             - First pass (no earlier review by github-actions[bot]): review the full diff
               (`gh pr diff <PR>`).
-            - Second pass (an earlier review by github-actions[bot] exists, or the comment asks
-              for a re-review):
-              1. For every earlier line comment of yours that isn't already resolved, check the
-                 current code and classify it as Fixed, Not fixed or No longer applicable.
-                 Reply in that comment's thread (you'll do this in Step 4). Never post a fixed
-                 finding again as a new comment.
-              2. Review the commits pushed since your last review (its `commit_id` from the
-                 reviews API) with `git diff <that-sha>..HEAD`, looking for new issues.
+            - Follow-up pass (pass 2, 3, 4 and onward; the rules are the same for every pass
+              after the first):
+              1. Check every finding from ALL earlier passes, not just the last one: a finding
+                 first raised in pass 2 is checked again in pass 3, 4 and onward. Classify each
+                 as Fixed, Still present or No longer applicable, and reply in its thread
+                 (Step 4A). Never post a finding again as a new comment.
+              2. Review only the commits pushed since your MOST RECENT review, the newest
+                 github-actions[bot] review's `commit_id` from the reviews API:
+                 `git diff <that-sha>..HEAD`. Look for new issues there. Code that an earlier
+                 pass already reviewed and that hasn't changed since doesn't get new findings.
+                 If nothing has been pushed since the last review, say so in the body and only
+                 do the thread checks.
             - If the comment asks something specific (e.g. "@claude check the a11y of Sidebar"),
               focus on that and answer it.
 
@@ -191,8 +197,8 @@ jobs:
             human reviewer does. Don't post findings as plain PR comments. Do not use
             `gh pr comment` or `gh pr review`.
 
-            A. Second pass only: reply to your earlier threads before you submit the
-               new review.
+            A. Follow-up passes only (pass 2 and onward): reply to your earlier threads before
+               you submit the new review.
 
                1. List the PR's review threads:
                     gh api graphql -f owner=<OWNER> -f repo=<NAME> -F pr=<PR> -f query='
@@ -212,18 +218,29 @@ jobs:
                   is "github-actions" (the bot's GraphQL login). Leave threads started by humans
                   alone, even if they look fixed.
 
-               2. For each of those threads, read the current code at `path`. If `isOutdated` is
-                  true, the line moved or changed, so find the code by its content rather than
-                  by line number. Decide:
+               2. For each of those threads, find its current status: your newest reply in it
+                  (✅ / ➖ / ❌). If you haven't replied yet, it is open. Read the replies from
+                  humans after it too.
+                  Then read the current code at `path`. If `isOutdated` is true, the line moved
+                  or changed, so find the code by its content rather than by line number. Decide:
                   - Fixed: the problem the comment described is gone from the code.
                   - No longer applicable: the code was removed or rewritten, so the comment no
                     longer applies.
                   - Still present: the problem is still there, including half-done fixes.
+                  - Regressed: an earlier pass marked it ✅ Fixed but the problem is back.
 
-               3. Reply in the thread, using the first comment's databaseId:
+               3. Reply in the thread only when something changed since your newest reply in it:
                     gh api repos/<REPO>/pulls/<PR>/comments/<databaseId>/replies -f body="..."
-                  Use "✅ Fixed in <short-sha>.", "➖ No longer applicable: <why>." or
-                  "❌ Still present: <one line why>."
+                  (databaseId is the thread's first comment.)
+                  Use "✅ Fixed in <short-sha>.", "➖ No longer applicable: <why>.",
+                  "❌ Still present: <one line why>." or "⚠️ Regressed in <short-sha>: <why>."
+                  - Already ✅ or ➖ in an earlier pass, and still fine: don't reply again.
+                  - Already ❌ in an earlier pass, and still the same: don't reply again; just
+                    count it in the body. Reply again only if new commits changed that code,
+                    for example a partial fix.
+                  - A human replied with a reason (e.g. "intentional, see X"): weigh it. If it
+                    holds, reply "➖ Accepted: <why>." If it doesn't, reply once explaining why,
+                    and don't argue again in later passes.
                   Don't resolve any thread; the PR author does that. Don't post Still present
                   findings again as new comments, because their thread already tracks them.
 
@@ -258,9 +275,11 @@ jobs:
                the body under "Findings outside the diff" and submit again. Don't drop it.
 
             The review body is a summary only, because the details live on the lines:
-                ## Claude review (first pass | second pass)
+                ## Claude review: pass <N>
                 **Verdict:** Ready to merge | Changes requested
-                - Second pass only: earlier findings, N fixed / N no longer applicable / N still present.
+                - Pass 2 and onward: findings from all earlier passes, N fixed / N no longer applicable /
+                  N still present / N regressed. List the still present and regressed ones with links to
+                  their threads.
                 - New findings: N Blocking, N Should fix, N Nit.
                 - Changeset: present and correct / missing / wrong bump / not needed (and why).
                 - Findings outside the diff (only if any).

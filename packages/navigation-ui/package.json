@@ -17,7 +17,9 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@mansi-manhas/components-ui": "workspace:*"
@@ -34,13 +36,19 @@
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@mui/material": "^5.18.0",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/jest-dom": "6.10.0",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.13",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
+    "jsdom": "31.0.1",
     "react": "18.0.0",
     "react-dom": "18.0.0",
     "react-router-dom": "^6.30.6",
     "tsup": "^8.3.5",
-    "typescript": "^5.4.2"
+    "typescript": "^5.4.2",
+    "vitest": "3.2.7"
   },
   "publishConfig": {
     "access": "restricted",
